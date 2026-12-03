@@ -23,7 +23,7 @@ GitHub issue ( $ARGUMENTS ) の内容をもとに実装を行う。
 
 1. 渡された失敗・指摘の内容と、`plan.md` の該当タスク・`implementation-notes.md` を読む
 2. **原因を特定してから直す**。症状を隠す変更(テストの期待値を緩める、条件を特別扱いする等)はしない
-3. 直した内容を `implementation-notes.md` の `## Fixes` セクションに「何が失敗していたか / 原因 / 修正内容 / ラウンド番号」で記録し、`tmp/issues/<issue番号>/diff.patch` を更新する(後述「diff.patch の更新」)
+3. 修正内容をコミットし、直した内容を `implementation-notes.md` の `## Fixes` セクションに「何が失敗していたか / 原因 / 修正内容 / ラウンド番号」で記録した上で、`tmp/issues/<issue番号>/diff.patch` を更新する(後述「diff.patch の更新」)
 4. **計画自体に手を入れない**。plan.md の編集は `/plan` の責務
 
 ### エスカレーション(計画の欠陥だと判断した場合)
@@ -58,7 +58,7 @@ GitHub issue ( $ARGUMENTS ) の内容をもとに実装を行う。
 - **各タスクの完了時**(手順 6 の直後)
 - **全タスク完了・レポート出力時**(手順 8 の前、および `fix` モードの修正完了時)
 
-ベースブランチ `<base>` は `tmp/config.json` の `base_branch` を読む(無ければ `git remote show origin` の HEAD branch を検出して保存)。本スキルはコミットを行わないため、**未コミットの変更と新規作成(untracked)ファイルの両方**を含めて出力する:
+ベースブランチ `<base>` は `tmp/config.json` の `base_branch` を読む(無ければ `git remote show origin` の HEAD branch を検出して保存)。**コミット済み・未コミット・新規作成(untracked)のすべて**を含めて出力する:
 
 ```bash
 { git diff "$(git merge-base HEAD origin/<base> 2>/dev/null || echo HEAD)" -- . ':!tmp'; git ls-files --others --exclude-standard -- . ':!tmp' | while IFS= read -r f; do git diff --no-index /dev/null "$f" || true; done; } > tmp/issues/<issue番号>/diff.patch
@@ -92,8 +92,8 @@ GitHub issue ( $ARGUMENTS ) の内容をもとに実装を行う。
 3. implementation-notes.md を作成する(上記参照)
 4. plan.md のタスク・フェーズ構成を読み込み、`TaskCreate` で実装タスクを一括登録する
 5. `plan.md` のタスクを上から順に実装する。各タスクの影響範囲に記載されたファイルを確認してから変更する。計画とのズレが出たら implementation-notes.md に記録する
-6. 各タスクの完了条件を満たしていることを確認し、`/simplify` スキルでコードを整理した後、`tmp/issues/<issue番号>/diff.patch` を更新して次のタスクに進む
-7. 全タスク完了後、既存のテストがあれば実行して通ることを確認し、`tmp/issues/<issue番号>/diff.patch` を最終更新する
+6. 各タスクの完了条件を満たしていることを確認し、`/simplify` スキルでコードを整理した後、変更を適切な単位でコミットして `tmp/issues/<issue番号>/diff.patch` を更新し、次のタスクに進む
+7. 全タスク完了後、既存のテストがあれば実行して通ることを確認し(追加修正があればコミット)、`tmp/issues/<issue番号>/diff.patch` を最終更新する
 8. 実装の解説を `tmp/issues/<issue番号>/report.md` に書き出す(**md が正**。`/review` / `/quiz` / `/create-pr-text` はこちらを読む。implementation-notes.md を材料にする)。続けて同じ内容を人間用に `report.html` としてレンダリングする(タスクのカード化・テスト結果の色分けなどはこちらに)。更新時は **md → html の順で両方に反映する**
 
 ### 出力構造(必須セクション)
@@ -105,10 +105,13 @@ GitHub issue ( $ARGUMENTS ) の内容をもとに実装を行う。
 - **計画からの逸脱**: implementation-notes.md の Deviations の要約(逸脱なしならその旨)
 - **テスト結果**: 既存テストの実行結果(成功/失敗)
 - **懸念点・追加変更**: 計画外の変更や、レビュアに注意してほしい点
-- **コミットメッセージ案**: 1 行のコミットメッセージ案。複数コミットに分けるべき場合は分割案(各 1 行)
+- **コミット一覧**: 作成したコミットのハッシュとメッセージの一覧
 
 ## 注意事項
 
 - 実装中に要件が不明確な場合はユーザーに確認を取る(`auto` では保守的に選択し、Deviations に記録して続行する)
 - タスクの完了条件を満たせない場合は、その理由をユーザーに伝える
-- コミットは行わない(ユーザーが任意のタイミングで実施する)。代わりに完了報告とレポートに 1 行のコミットメッセージ案を必ず添える
+- タスク完了時や修正完了時など、論理的なまとまりごとに適宜コミットする
+  - リポジトリの既存コミット履歴(`git log -n 5 --oneline` 等)の形式・言語に合わせる
+  - `tmp/` 配下の作業成果物はコミットしない(`git add -A` 等は避け、対象ファイルを明示してステージする)
+  - テストが通っていない状態でのコミットや、`git push` は行わない

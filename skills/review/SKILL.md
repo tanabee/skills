@@ -4,7 +4,7 @@ description: Antigravity (agy)・Claude (fable)・Codex (astra) の 3 者によ�
 allowed-tools: Bash, Read, Write, Glob, Grep, Agent, Skill, AskUserQuestion, TaskCreate, TaskUpdate, TaskList
 ---
 
-**Antigravity (`agy`: `gemini-4-argon-high`)**・**Claude (`fable`: `claude-fable-5-2`)**・**Codex (`astra`: `gpt-6.2-astra`)** の 3 者で並列にコードレビューを行い、**本スキルを実行している AI（親）が結果を統合**する。実行環境（agy / Claude Code / Codex CLI 等）を問わず、常にこの 3 レビュアーが独立した視点でレビューを実施する。
+**Antigravity (`agy`: `gemini-4-neon-high`)**・**Claude (`fable`: `claude-fable-5-2`)**・**Codex (`astra`: `gpt-6.2-astra`)** の 3 者で並列にコードレビューを行い、**本スキルを実行している AI（親）が結果を統合**する。実行環境（agy / Claude Code / Codex CLI 等）を問わず、常にこの 3 レビュアーが独立した視点でレビューを実施する。
 
 **効率化の肝**: 差分取得・PR/Issue 情報収集・ローカル成果物読み込みは**親（本スキル本体）で 1 回だけ**実行し、`diff.patch` と `context.html` としてディスクに書き出す。agy レビュアーと Claude レビュアーはこの 2 ファイルを Read するだけで共通コンテキストを得られる。Codex 側は別レビュアーの独立視点として `/codex-review`（`gpt-6.2-astra`）を呼び出す。
 
@@ -146,9 +146,9 @@ CSS による重要度の色分け（must=赤 / should=黄 / nit=灰）、観点
 
 #### 4-A. Antigravity (agy) レビュー（出力: `<output-dir>/review-agy.html`）
 
-- 実行環境（Claude Code / agy 等）を問わず、親セッションのモデル（例: `/dev` が `gemini-4-hydrogen-low` で起動した統合親）に影響されず **`gemini-4-argon-high` の独立視点**を厳密に保証するため、`agy` CLI を非対話実行する。共通プロンプトを `<output-dir>/prompt-agy.txt` に書き出し、以下を実行する（`</dev/null` で stdin 待ちハングを防ぐ）:
+- 実行環境（Claude Code / agy 等）を問わず、親セッションのモデル（例: `/dev` が `gemini-4-hydrogen-low` で起動した統合親）に影響されず **`gemini-4-neon-high` の独立視点**を厳密に保証するため、`agy` CLI を非対話実行する。共通プロンプトを `<output-dir>/prompt-agy.txt` に書き出し、以下を実行する（`</dev/null` で stdin 待ちハングを防ぐ）:
   ```bash
-  agy -p --mode auto --model gemini-4-argon-high --dangerously-skip-permissions "$(cat <output-dir 絶対パス>/prompt-agy.txt)" </dev/null
+  agy -p --mode auto --model gemini-4-neon-high --dangerously-skip-permissions "$(cat <output-dir 絶対パス>/prompt-agy.txt)" </dev/null
   ```
 - `agy` CLI が実行できない場合のみ、実行環境が agy であれば `invoke_subagent`（`TypeName: "self"`, `Role: "Antigravity Code Reviewer"`）または本会話内で同じ観点・同じ出力形式でレビューを実施し `<output-dir>/review-agy.html` に Write する（その際、4-B / 4-C の出力はまだ読まない）
 
@@ -173,7 +173,7 @@ CSS による重要度の色分け（must=赤 / should=黄 / nit=灰）、観点
 
 - **Claude Code 環境**: 同一メッセージ内で `Agent` ツール（4-B）、`Bash` ツール（4-A の `agy -p`）、`Skill` ツール（4-C の `codex-review`）を同時に発行し、3 者の完了を待つ
 - **agy 環境**:
-  - 同一ターン内で `4-A`（`run_command` で `agy -p --model gemini-4-argon-high ...`）、`4-B`（`run_command` で `claude -p ...`）、`4-C`（`run_command` で `run-codex-review.sh ...`）を並列に起動する
+  - 同一ターン内で `4-A`（`run_command` で `agy -p --model gemini-4-neon-high ...`）、`4-B`（`run_command` で `claude -p ...`）、`4-C`（`run_command` で `run-codex-review.sh ...`）を並列に起動する
   - 3 者すべての完了（`review-agy.html`・`review-claude.html`・`review-codex.html` の生成）を確認してからステップ 5 へ進む
 
 ### 5. 結果の統合（実行中の AI が実施）

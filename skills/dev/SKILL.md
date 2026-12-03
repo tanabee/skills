@@ -47,7 +47,7 @@ GitHub issue ( $ARGUMENTS ) に対して、計画から PR テキスト作成・
 実行環境ごとに **フル ID で model と effort を固定**し、各ステップを別コンテキストとして起動する(inline で動くのは dev 本体だけ)。
 
 - **Claude Code(`runtime: "claude-code"`、`subagent_type` を取る Agent ツールがある環境)**: 値は `agent:<model>/<effort>` / `skip`。Agent ツールの `subagent_type` に **`dev-<model>-<effort>`** を指定し、**`model` 引数は渡さない**(フロントマターで `opus` = `claude-opus-5-5[1m]`、`fable` = `claude-fable-5-2` に固定。`model: opus` エイリアスは環境により Opus 5 に解決されるため使わない)。セッションは **Opus 5.5 以上**を推奨(※4)
-- **Antigravity(`runtime: "agy"`、`invoke_subagent` / `ask_question` ツールがある環境)**: 値は `cli:<full-id>` / `skip`。`run_command` で **`agy -p --mode auto --output-format json --model <full-id> --dangerously-skip-permissions`** を非対話起動し、フル ID(`gemini-4-{carbon,neon,argon,hydrogen}-{low,medium,high,xhigh}` および `gemini-pro-orchestrator-neon`)で厳密に固定する。`invoke_subagent`・`.agents/agents/*.md`・`run_workflow` の `model` は粗いエイリアス(`pro` / `flash` / `flash_lite` / `inherit`)しか受け付けないため使わない。セッションは **Gemini 4 Hydrogen(`gemini-4-hydrogen-medium` 等)** を推奨(※4)
+- **Antigravity(`runtime: "agy"`、`invoke_subagent` / `ask_question` ツールがある環境)**: 値は `cli:<full-id>` / `skip`。`run_command` で **`agy -p --mode auto --output-format json --model <full-id> --dangerously-skip-permissions`** を非対話起動し、フル ID(`gemini-4-{neon,hydrogen,carbon}-{low,medium,high,xhigh}` および `gemini-pro-orchestrator-neon`)で厳密に固定する。`invoke_subagent`・`.agents/agents/*.md`・`run_workflow` の `model` は粗いエイリアス(`pro` / `flash` / `flash_lite` / `inherit`)しか受け付けないため使わない。セッションは **Gemini 4 Hydrogen(`gemini-4-hydrogen-medium` 等)** を推奨(※4)
 - **その他の実行環境(Codex CLI・Cursor 等)**: 表を使わず全ステップ inline(後述「Claude Code・agy 以外の実行環境」)
 
 #### Claude Code の実行形態表
@@ -76,18 +76,18 @@ GitHub issue ( $ARGUMENTS ) に対して、計画から PR テキスト作成・
 | ステップ | S | M | L | XL | fixed:\<model\>[/\<effort\>] |
 |---|---|---|---|---|---|
 | triage-initial | cli:gemini-4-hydrogen-medium(tier 引数指定時は skip) | ← | ← | ← | skip |
-| research | skip | cli:gemini-4-hydrogen-high | cli:gemini-4-neon-high | cli:gemini-4-carbon-high | cli:\<full-id\> |
+| research | skip | cli:gemini-4-hydrogen-high | cli:gemini-4-neon-high | cli:gemini-4-neon-xhigh | cli:\<full-id\> |
 | └ ファンアウト(research 内) | — | gemini-4-hydrogen-low | gemini-4-hydrogen-medium | gemini-4-hydrogen-medium | \<full-id\> |
 | triage-confirm | skip | cli:gemini-4-hydrogen-medium | cli:gemini-4-hydrogen-medium | cli:gemini-4-hydrogen-medium | skip |
-| plan | cli:gemini-4-hydrogen-medium(lite) | cli:gemini-4-neon-high | cli:gemini-4-neon-xhigh | cli:gemini-4-carbon-high | cli:\<full-id\> |
+| plan | cli:gemini-4-hydrogen-medium(lite) | cli:gemini-4-neon-high | cli:gemini-4-neon-xhigh | cli:gemini-4-neon-xhigh | cli:\<full-id\> |
 | triage-promote | skip | cli:gemini-4-hydrogen-medium | cli:gemini-4-hydrogen-medium | cli:gemini-4-hydrogen-medium | skip |
-| review-plan | skip | cli:gemini-4-hydrogen-high ※1 | cli:gemini-4-argon-high ※5 | cli:gemini-4-carbon-high | cli:\<full-id\> |
+| review-plan | skip | cli:gemini-4-hydrogen-high ※1 | cli:gemini-4-neon-high ※5 | cli:gemini-4-neon-xhigh | cli:\<full-id\> |
 | capture-before | skip | cli:gemini-4-hydrogen-low | cli:gemini-4-hydrogen-low | cli:gemini-4-hydrogen-low | cli:\<full-id\> |
 | implement | cli:gemini-4-hydrogen-medium | cli:gemini-4-hydrogen-xhigh | cli:gemini-4-hydrogen-xhigh | cli:gemini-pro-orchestrator-neon ※3 | cli:\<full-id\> |
 | create-pr-text | cli:gemini-4-hydrogen-low | cli:gemini-4-hydrogen-low | cli:gemini-4-hydrogen-low | cli:gemini-4-hydrogen-medium | cli:\<full-id\> |
 | test | cli:gemini-4-hydrogen-low ※2 | cli:gemini-4-hydrogen-low | cli:gemini-4-hydrogen-medium | cli:gemini-4-hydrogen-medium | cli:\<full-id\> |
 | review(親: 収集・統合) | cli:gemini-4-hydrogen-low | cli:gemini-4-hydrogen-low | cli:gemini-4-hydrogen-low | cli:gemini-4-hydrogen-low | cli:\<full-id\> |
-| └ 3 者レビュアー(review 内) | gemini-4-argon-high(正確性・副作用のみ) + Fable 5.2 + GPT-6.2 Astra | gemini-4-argon-high + Fable 5.2 + GPT-6.2 Astra | ← | ← | 既存維持 ※6 |
+| └ 3 者レビュアー(review 内) | gemini-4-neon-high(正確性・副作用のみ) + Fable 5.2 + GPT-6.2 Astra | gemini-4-neon-high + Fable 5.2 + GPT-6.2 Astra | ← | ← | 既存維持 ※6 |
 | quiz | skip | cli:gemini-4-hydrogen-low | cli:gemini-4-hydrogen-medium | cli:gemini-4-hydrogen-medium | cli:\<full-id\> |
 | notify-discord | cli:gemini-4-hydrogen-low | cli:gemini-4-hydrogen-low | cli:gemini-4-hydrogen-low | cli:gemini-4-hydrogen-low | cli:\<full-id\> |
 | dev 本体(状態管理・DoD ゲート・config 学習・質問リレー) | inline(セッションモデル。**Gemini 4 Hydrogen (`gemini-4-hydrogen-medium` 等) を推奨** ※4) | ← | ← | ← | inline |
@@ -96,19 +96,19 @@ GitHub issue ( $ARGUMENTS ) に対して、計画から PR テキスト作成・
 - ※1 M の review-plan は、plan.md の「副作用 identifier」セクションが空 **かつ** `.agents/skills-config/review-plan/config.json` の `attentions` に plan の変更対象へ該当する項目が無い場合、dev が自動スキップしてよい(dev-state.json に理由を記録)
 - ※2 S の test は checklist の内容に従う(UI 変更が無ければ unit テスト項目だけになり、ブラウザ操作は発生しない)
 - ※3 **XL だけ implement を Fable / `gemini-pro-orchestrator-neon` に残す**。XL の定義が「実装方式の候補間でアーキテクチャが変わる / AC が未確定」であり、**plan が具体的になりえない**(実装時にしか決まらない判断が本質的に残る)ため。agy の XL 実装では、設計判断を Neon・ファイル編集とテスト実行を Hydrogen サブエージェントへ自動分業する `gemini-pro-orchestrator-neon` を採用する。M / L は plan が「探索の代替」(正確なパス・シグネチャ・テストケース。`/plan` の「記述の原則」)まで書けている前提で Opus / Hydrogen に落とす。**M / L の effort は常に xhigh**(`dev-opus-xhigh` / `gemini-4-hydrogen-xhigh`): 低 effort はツール呼び出しを統合してターン数を減らすが、implement で減るのは**検証のターン**(テスト実行・変更後の再読・確認)であり、安くなった分だけ確認を省いた実装になるため
-- **M / L で plan が曖昧だった場合の守りは予測ではなく feedback で行う**: implement が二回目の設計をして失敗したら、test 失敗ループの内側(implement 単独リトライ。**Fable / Neon / Carbon 消費 0**)が拾い、実装では直せないと判断したら `status: needs-replan` で plan 巻き戻しに出る(後述)。内側リトライが安いので、plan 具体度を事前に採点して model を振り分ける機構は置かない(指標を増やすと較正対象が増え、判定を外したときの切り分けも難しくなる)
+- **M / L で plan が曖昧だった場合の守りは予測ではなく feedback で行う**: implement が二回目の設計をして失敗したら、test 失敗ループの内側(implement 単独リトライ。**Fable / Neon 消費 0**)が拾い、実装では直せないと判断したら `status: needs-replan` で plan 巻き戻しに出る(後述)。内側リトライが安いので、plan 具体度を事前に採点して model を振り分ける機構は置かない(指標を増やすと較正対象が増え、判定を外したときの切り分けも難しくなる)
 - ※4 **dev 本体はセッションモデルで動く唯一の部分**。13 ステップの起動・要約の受領・state 更新・HTML オープン・DoD 判定・質問リレーで **80〜100 ターン**を回し、毎ターン文脈全体を再送する(SKILL.md だけで 12〜15k、終盤 30k 前後)。
   - **Claude Code**: セッションが Fable だと **どのステップより多く Fable 枠を消費しうる**(幅 50k〜2M)。dev 本体の判断(DoD 証跡の照合・attentions 追記要否・チェックポイント報告)は Opus で足りるので、**セッションは Opus 5.5 以上を推奨**(`/model` の選択肢から明示的に選ぶ。`opus` エイリアスは Opus 5 を指しうるので使わない)
-  - **agy**: Carbon・Neon・Argon・Hydrogen・Orchestrator は**同一の Gemini クォータ枠**を共有するため、セッションが Carbon / Neon / Argon / Orchestrator だと 80〜100 ターンのオーケストレーションで共通枠を大きく削る。dev 本体は **Gemini 4 Hydrogen(`gemini-4-hydrogen-medium` 推奨)** で動かす。表の Carbon / Neon / Argon 配置はセッションモデルに依存せず、切り替えても各ステップの model は変わらない
-- ※5 **agy における Argon の役割(独立監査役への限定)**: Argon は API 単価・消費重みが Carbon と同帯である一方、コーディング・ターミナル指標は Hydrogen(`high` / `xhigh`)と同等以下のため、日常の実装や作業ステップには使わない。Argon の用途は **Neon / Carbon が作成した計画・実装を別の推論傾向で検証する独立監査** に絞り、L の `review-plan` と `/review` の agy レビュアー(`gemini-4-argon-high`)に配置して同系統ファミリーの自己追認を防ぐ
-- ※6 `/review` 内の 3 者並列レビュー(`gemini-4-argon-high` + `claude-fable-5-2` + `gpt-6.2-astra`)は agy 実行時もそのまま維持する
+  - **agy**: Neon・Hydrogen・Carbon・Orchestrator は**同一の Gemini クォータ枠**を共有するため、セッションが Neon / Carbon / Orchestrator だと 80〜100 ターンのオーケストレーションで共通枠を大きく削る。dev 本体は **Gemini 4 Hydrogen(`gemini-4-hydrogen-medium` 推奨)** で動かす。表の Neon / Orchestrator 配置はセッションモデルに依存せず、切り替えても各ステップの model は変わらない
+- ※5 **agy における Neon × Hydrogen 2 軸構成と独立監査**: Argon 単体の廃止および Carbon の高レイテンシを踏まえ、標準の実行形態表は **Neon(上流判断・監査・XL 統括)と Hydrogen(主力実装・検証・進行)の 2 軸**に統一する(Carbon は標準表では使わず、`fixed:carbon/*` による手動エスカレーション時のみ許可)。L / XL の `review-plan` は `plan` とは別プロセスの `agy -p` として独立コンテキストで起動し、思考履歴を引き継がずに成果物のみを検証する
+- ※6 `/review` 内の 3 者並列レビュー(`gemini-4-neon-high` + `claude-fable-5-2` + `gpt-6.2-astra`)は agy 実行時もそのまま維持し、他社 2 者を含む 3 社並列で異モデル牽制を担保する
 - 「└」の行はサブスキル内部で起動する Agent / 子プロセス。research / review が tier 引数から model / effort を決める
 - `fixed:` の検証と展開:
   - **Claude Code**: `dev-<model>-<effort>` で起動する。`<model>` が `opus` / `fable` 以外か effort が省略された場合は、**Opus 5 に落ちる可能性があるエイリアス起動はせず**、ユーザーに「定義が無い」と報告して停止する(`auto` でも)
-  - **agy**: `fixed:<model>/<effort>` は `gemini-4-<model>-<effort>` に展開する(`fixed:gemini-4-...` / `fixed:gemini-pro-orchestrator-neon` 等のフル ID 直接指定も可)。有効なフル ID は `gemini-4-carbon-{low,medium,high}`・`gemini-4-neon-{low,medium,high,xhigh}`・`gemini-4-argon-{low,medium,high}`・`gemini-4-hydrogen-{low,medium,high,xhigh}`・`gemini-pro-orchestrator-neon` の **15 種のみ**。存在しない組み合わせ(例: `carbon/xhigh`、effort 省略)や粗いエイリアス(`pro` / `flash`)が指定された場合は fallback せず「定義が無い」と報告して停止する(`auto` でも)
+  - **agy**: `fixed:<model>/<effort>` は `gemini-4-<model>-<effort>` に展開する(`fixed:gemini-4-...` / `fixed:gemini-pro-orchestrator-neon` 等のフル ID 直接指定も可)。有効なフル ID は `gemini-4-neon-{low,medium,high,xhigh}`・`gemini-4-hydrogen-{low,medium,high,xhigh}`・`gemini-4-carbon-{low,medium,high}`・`gemini-pro-orchestrator-neon` の **12 種のみ**(Carbon は手動エスカレーション用に許可)。存在しない組み合わせ(例: `carbon/xhigh`、廃止済みの `argon/*`、effort 省略)や粗いエイリアス(`pro` / `flash`)が指定された場合は fallback せず「定義が無い」と報告して停止する(`auto` でも)
 - normal モードで質問が発生しうるステップ(research / plan / implement / test)は「質問リレー」で扱う(後述)。subagent / 子プロセス化のために auto に落とすことはしない
-- 線引きの原則: **判断が後段にカスケードするステップ(research 本体・plan・コードレビュアー・XL の review-plan / implement)だけ Fable / Carbon(および監査の Argon)に残し、作業・診断寄りのステップは Opus 5.5 / Hydrogen に落とす**。旧モデル・軽量モデル(Opus 5 以前 / Sonnet / Haiku / Gemini 3.8 Flash)は精度リスクを取ってまで使わず、安くしたければ Opus / Hydrogen の effort を下げる
-- **implement を Fable / Carbon から外す根拠**: implement は全ステップ中最大の消費源だが、plan が「探索の代替」になる具体度(正確なパス・シグネチャ・テストケース)まで書けていれば implement に残る判断は少なく、Opus 5.5 / Hydrogen(`xhigh`)で足りる。plan が具体的になりえない XL だけ Fable / Carbon に残す(※3)
+- 線引きの原則: **判断が後段にカスケードするステップ(research 本体・plan・コードレビュアー・L/XL の review-plan・XL の implement)だけ Fable / Neon に残し、作業・診断寄りのステップは Opus 5.5 / Hydrogen に落とす**。旧モデル・軽量モデル(Opus 5 以前 / Sonnet / Haiku / Gemini 3.8 Flash)は精度リスクを取ってまで使わず、安くしたければ Opus / Hydrogen の effort を下げる
+- **implement を Fable / Neon から外す根拠**: implement は全ステップ中最大の消費源だが、plan が「探索の代替」になる具体度(正確なパス・シグネチャ・テストケース)まで書けていれば implement に残る判断は少なく、Opus 5.5 / Hydrogen(`xhigh`)で足りる。plan が具体的になりえない XL だけ Fable / `gemini-pro-orchestrator-neon` に残す(※3)
 - **effort を下げて節約してよいステップ**: 長い文書を一度に書く quiz / create-pr-text / research の執筆部分。**implement と plan では effort を下げない**(前者は減るターンが検証のターンであり、後者は判断の質がそのまま後段にカスケードする)
 
 ### 実行環境の準備(model と effort を固定する)
@@ -153,7 +153,7 @@ GitHub issue ( $ARGUMENTS ) に対して、計画から PR テキスト作成・
   - 「中断」が選ばれたら dev-state.json を書かずに終了し、`/model` で Opus 5.5 以上を選んで `/dev <同じ引数>` を再実行するよう案内する
 - **Antigravity (`agy`) 環境**:
   - **Gemini 4 Hydrogen(`gemini-4-hydrogen-*`)**: 何もしない(質問 3 は出さない)
-  - **Carbon / Neon / Argon / Orchestrator(および Claude Opus・Sonnet 等)**: 質問 3 を含める。理由は共通クォータ枠の大量消費(※4)
+  - **Neon / Carbon / Orchestrator(および Claude Opus・Sonnet 等)**: 質問 3 を含める。理由は共通クォータ枠の大量消費(※4)
   - **Gemini 3.8 Flash 等の旧・軽量モデル**: 質問 3 を含める。理由は dev 本体の判断精度(DoD 判定・config 学習)
   - 「中断」が選ばれたら dev-state.json を書かずに終了し、`/model` で `Gemini 4 Hydrogen (Medium)` 等を選んで `/dev <同じ引数>` を再実行するよう案内する
 - 「続行」なら `session_model` を dev-state.json に記録して進める(**auto でも質問 3 は出す**。セットアップ質問は mode の適用対象外)
@@ -198,12 +198,12 @@ GitHub issue ( $ARGUMENTS ) に対して、計画から PR テキスト作成・
 
 - `issue_url` はセットアップ時に `gh issue view <issue> --json url -q .url` で取得して記録する(ビューアがリンクにする。取得できなければ省略)
 - `skips` は tier から導出した結果(自動スキップ含む)の記録。人が選ぶ項目ではない
-- `fixed` は `fixed:` 指定時のみ `{ "model": "opus", "effort": "high" }` (agy では `{ "model": "carbon", "effort": "high" }` のようにモデル名と effort に分けて記録する — ビューアが `<model>/<effort>` で表示するため)
-- `models` は各ステップを実際に起動した `<model>/<effort>` またはフル ID(`gemini-4-carbon-high` 等)の記録(ループで再実行しても同じ model なら上書きでよい)。`timings` はステップの開始・完了時刻(ISO 8601)。どちらもビューアの dashboard が表示する。`agents` は質問リレーの再開に使う識別子(Claude Code は `agentId`、agy は `--output-format json` で返る `conversation_id`。ステップ完了時に消してよい)
+- `fixed` は `fixed:` 指定時のみ `{ "model": "opus", "effort": "high" }` (agy では `{ "model": "neon", "effort": "high" }` のようにモデル名と effort に分けて記録する — ビューアが `<model>/<effort>` で表示するため)
+- `models` は各ステップを実際に起動した `<model>/<effort>` またはフル ID(`gemini-4-neon-high` 等)の記録(ループで再実行しても同じ model なら上書きでよい)。`timings` はステップの開始・完了時刻(ISO 8601)。どちらもビューアの dashboard が表示する。`agents` は質問リレーの再開に使う識別子(Claude Code は `agentId`、agy は `--output-format json` で返る `conversation_id`。ステップ完了時に消してよい)
 - `runtime` は dev 本体が動いている実行環境(`claude-code` / `agy` / `codex` 等)
 - `agents_ready` は指定環境でのフル ID 起動準備が整ったか(false なら停止している。fallback は無い。Claude Code・agy 以外では `null`)
 - `waiting` はユーザーの回答待ちで停止している間だけ非 null(後述「入力待ちの記録」)。ビューアが実行中と区別して表示する
-- `session_model` は dev 本体が動いているモデル。Fable や Carbon のまま続行した run を後から集計で見分けるために記録する
+- `session_model` は dev 本体が動いているモデル。Fable や Neon のまま続行した run を後から集計で見分けるために記録する
 - `loops.test_inner` は外側に出るたび 0 にリセットする。`test_failures` は内側の各ラウンドで失敗した checklist 項目名の配列(早期エスカレーション判定に使う。外側に出たらクリアする)
 - `/dev` 開始時に同 issue の dev-state.json が既に存在する場合は内容を読み、未完了の最初のステップからの再開をユーザーに提案する(auto では自動で再開)。tier は記録済みの値を使う
 
@@ -367,7 +367,7 @@ dev が実施内容のサマリを組み立てて `/notify-discord <サマリ>` 
 
 ## ループ(4 種)と上限
 
-test 失敗ループは **内側(implement 単独リトライ)と外側(plan 巻き戻し)の二段** に分かれる。内側は implement と test だけを回すので **plan(Fable / Carbon)を消費しない**。外側に出ると plan の再実行が発生するため、**内側を使い切ってから外側に出る**。
+test 失敗ループは **内側(implement 単独リトライ)と外側(plan 巻き戻し)の二段** に分かれる。内側は implement と test だけを回すので **plan(Fable / Neon)を消費しない**。外側に出ると plan の再実行が発生するため、**内側を使い切ってから外側に出る**。
 
 | ループ | 発動条件 | 戻り先 | 上限(S) | 上限(M 以上・fixed) |
 |---|---|---|---|---|
@@ -378,7 +378,7 @@ test 失敗ループは **内側(implement 単独リトライ)と外側(plan 巻
 
 - **早期エスカレーション条件**: 内側で **同一の checklist 項目が 2 回連続して失敗**したら、内側上限を待たずに外側へ出る。同じ箇所で 2 回転ぶのは実装の揺らぎではなく計画の欠陥のサインで、3 回目を回しても同じ箇所で転ぶため(待ち時間の純損失)。失敗項目が毎回違う場合は内側上限まで回す。判定には `checklist.html` の失敗項目を使い、各ラウンドの失敗項目を dev-state.json の `test_failures` に記録する
 - 外側に出るたび内側カウントを 0 にリセットする。**最悪ケースの test 実行回数 = 内側 3 × (外側 1 + 1) = 6 回**
-- **外側を 1 回に絞る理由**: 内側と外側は目的が違う。内側は**実装の欠陥**を直し、ラウンドごとに失敗項目が変わるなら情報が増えている。外側は**計画の欠陥**を直すもので、1 度書き直してもなお失敗するなら「必要な情報がパイプラインに入っていない」(AC が曖昧 / research が足りない / 暗黙の前提が違う)という証拠であり、同じ入力で同じエージェントがもう一度書き直しても出てこない。**そこが人に渡すべき点**。外側 1 周あたり plan の Fable / Carbon を払うことも考えると、2 周目の期待値は低い
+- **外側を 1 回に絞る理由**: 内側と外側は目的が違う。内側は**実装の欠陥**を直し、ラウンドごとに失敗項目が変わるなら情報が増えている。外側は**計画の欠陥**を直すもので、1 度書き直してもなお失敗するなら「必要な情報がパイプラインに入っていない」(AC が曖昧 / research が足りない / 暗黙の前提が違う)という証拠であり、同じ入力で同じエージェントがもう一度書き直しても出てこない。**そこが人に渡すべき点**。外側 1 周あたり plan の Fable / Neon を払うことも考えると、2 周目の期待値は低い
 - 各ループは**独立にカウント**し、dev-state.json の `loops` に記録する
 - **S で上限に達した場合は tier 判定の誤りとみなし、tier を M に昇格して(`tier_source: "loop-promote"`)残りのステップを M として続行する**(research は飛ばしたまま。review-plan と quiz は以降有効になる)。M 以上で上限に達しても解消しない場合はループを終了し、状況をユーザーに報告して判断を仰ぐ(**auto でもここは停止する**)
 - **内側リトライでの implement 再実行は `/implement <issue> <mode> fix` で起動し、失敗した checklist 項目と `/test` の失敗内容をプロンプトに渡す**(何を直すべきか分かる状態で起動する)。計画自体の変更はさせない

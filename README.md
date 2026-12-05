@@ -8,7 +8,7 @@ GitHub Issue 駆動開発を中心とした Claude Code スキル集です。
 
 | スキル | コマンド | 説明 |
 |-------|---------|------|
-| dev | `/dev <issue> [auto\|normal] [S\|M\|L\|XL\|fixed:<model>[/<effort>]\|full]` | triage → research → design（UI 変更時）→ plan → review-plan → capture (before) → implement → create-pr-text → test → review → quiz → notify-discord を一気通貫で実行。難易度 tier に応じてステップのモデル・スキップを切り替える |
+| dev | `/dev <issue> [auto\|normal] [S\|M\|L\|XL\|fixed:<model>[/<effort>]\|full]` | triage → research → design（UI 変更時）→ plan → review-plan → capture (before) → implement → pr-text → test → review → create-pr（Draft PR 作成選択時）→ quiz → notify-discord を一気通貫で実行。難易度 tier に応じてステップのモデル・スキップを切り替える |
 | triage | `/triage <issue> <initial\|confirm\|promote>` | issue の難易度 tier（S / M / L / XL）を判定。判定は Gemini Decisions API（`gemini-decision-1`）、不通時は実行中の LLM が同じ基準で代行。`/dev` から内部呼び出し |
 | research | `/research <issue> [mode] [tier]` | 受け入れ条件・影響範囲・実装方法の候補を整理する（選択は plan に委ねる） |
 | design | `/design <issue> [mode]` | ユーザー体験・画面構成の変更を伴う issue に対し、2〜3 案の HTML モックアップ・状態仕様・Pros/Cons を比較して UX/UI デザインを確定する（UI 変更なし・軽微時は自動スキップ） |
@@ -16,7 +16,7 @@ GitHub Issue 駆動開発を中心とした Claude Code スキル集です。
 | review-plan | `/review-plan <issue>` | plan の影響範囲を独立視点で検証し、修正必須/任意改善として差し戻す |
 | capture | `/capture <issue> [before\|after]` | チェックリストの「UI 撮影台本」に沿って UI を撮影し、前後比較用の before / after 素材を保存（UI 変更が無い issue では自動スキップ。side 省略時は実装状況から推定） |
 | implement | `/implement <issue>` | plan に基づいてコードを実装 |
-| create-pr-text | `/create-pr-text <issue>` | Issue と計画から PR タイトル・説明文を作成（PR 自体は作成しない。UI 変更がある場合は before / after 比較テーブルを含める） |
+| create-pr | `/create-pr <issue> [--text-only] [--ready] [auto\|normal]` | Issue と実装内容から PR タイトル・本文（`pr.md`）を作成し、`gh pr create --attach` でスクリーンショット画像付き Draft PR（`--ready` で Ready PR）を作成。`--text-only` で本文生成のみも可 |
 | test | `/test <issue>` | chrome-devtools でチェックリストに沿ってブラウザ動作確認を実行し、UI 変更があれば前後比較 (compare.html) を生成 |
 | review | `/review <issue> [tier]` | Antigravity (agy)・Claude (fable)・Codex (astra) の 3 者を並列実行してコードレビュー（全観点を網羅）し、結果を統合 |
 | codex-review | `/codex-review` | Codex CLI (`gpt-6.2-astra`) にコードレビューを依頼（`/review` から内部呼び出しされる。単独実行も可） |

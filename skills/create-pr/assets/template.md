@@ -2,7 +2,7 @@
 
 ## 概要
 
-変更の目的を 1-3 行で。
+変更の目的を 1〜3 行で。
 
 ## 変更内容
 
@@ -14,9 +14,7 @@
 
 | 画面 | Before | After |
 |---|---|---|
-| 01_ログイン画面 | <img src="screenshots/before/01_ログイン画面.png" width="320"> | <img src="screenshots/after/01_ログイン画面.png" width="320"> |
-
-<!-- GitHub に貼る際は画像をドラッグ&ドロップでアップロードし、src を差し替えること -->
+| 01_ログイン画面 | ![Before](screenshots/before/01_ログイン画面.png) | ![After](screenshots/after/01_ログイン画面.png) |
 
 ## 関連 Issue
 

@@ -33,11 +33,12 @@ GitHub issue ( $ARGUMENTS ) に対して、計画から PR テキスト作成・
 | 7 | review-plan | `/review-plan <issue>` | review-plan.md/.html | plan.md, checklist.html | — |
 | 8 | capture-before | `/capture <issue> before auto` | screenshots/before/ | checklist.html | — |
 | 9 | implement | `/implement <issue> auto`(ループからの再実行は `/implement <issue> auto fix`) | コード, diff.patch, implementation-notes.md, report.md/.html | plan.md | — |
-| 10 | create-pr-text | `/create-pr-text <issue>` | pr.md | plan.md, report.md | A |
+| 10 | pr-text | `/create-pr <issue> --text-only` | pr.md | plan.md, report.md | A |
 | 11 | test | `/test <issue> auto` | checklist.html 更新, screenshots/after/, compare.html | checklist.html, implementation-notes.md | A |
 | 12 | review | `/review <issue> <tier>` | review.md/.html | 実装済みコード | — |
-| 13 | quiz | `/quiz <issue>` | quiz.html | report.md, review.md | B |
-| 14 | notify-discord | `/notify-discord <サマリ>` | — | — | B |
+| 13 | create-pr | `/create-pr <issue> auto` | Draft PR(画像添付含む) | pr.md | — |
+| 14 | quiz | `/quiz <issue>` | quiz.html | report.md, review.md | B |
+| 15 | notify-discord | `/notify-discord <サマリ>` | — | — | B |
 
 - 成果物はすべて `tmp/issues/<issue番号>/` 配下
 - **成果物の 2 種生成(md/.html)**: research / design / plan / report / review-plan / review は md(正・スキル間の伝達用)と html(人間レビュー用ビュー)の 2 種。スキルは md を読み、無ければ html にフォールバックする。checklist.html は `/test` が結果を書き込む状態ファイルのため html 単一
@@ -66,10 +67,11 @@ GitHub issue ( $ARGUMENTS ) に対して、計画から PR テキスト作成・
 | review-plan | skip | agent:opus/high ※1 | agent:opus/xhigh | agent:fable/xhigh | agent:\<model\>/\<effort\> |
 | capture-before | skip | agent:opus/low | agent:opus/low | agent:opus/low | agent:\<model\>/\<effort\> |
 | implement | agent:opus/medium | agent:opus/xhigh | agent:opus/xhigh | agent:fable/xhigh ※3 | agent:\<model\>/\<effort\> |
-| create-pr-text | agent:opus/low | agent:opus/low | agent:opus/low | agent:opus/medium | agent:\<model\>/\<effort\> |
+| pr-text | agent:opus/low | agent:opus/low | agent:opus/low | agent:opus/medium | agent:\<model\>/\<effort\> |
 | test | agent:opus/low ※2 | agent:opus/low | agent:opus/medium | agent:opus/medium | agent:\<model\>/\<effort\> |
 | review(親: 収集・統合) | agent:opus/low | agent:opus/low | agent:opus/low | agent:opus/low | agent:\<model\>/\<effort\> |
 | └ Claude レビュアー(review 内) | fable/high(正確性・副作用のみ) | fable/high | fable/high | fable/high | \<model\>/\<effort\> |
+| create-pr | agent:opus/low ※8 | agent:opus/low ※8 | agent:opus/low ※8 | agent:opus/low ※8 | agent:\<model\>/\<effort\> ※8 |
 | quiz | skip | agent:opus/low | agent:opus/medium | agent:opus/medium | agent:\<model\>/\<effort\> |
 | notify-discord | agent:opus/low | agent:opus/low | agent:opus/low | agent:opus/low | agent:\<model\>/\<effort\> |
 | dev 本体(状態管理・DoD ゲート・config 学習・質問リレー) | inline(セッションモデル。**Opus 5.5 以上を推奨** ※4) | ← | ← | ← | inline |
@@ -88,10 +90,11 @@ GitHub issue ( $ARGUMENTS ) に対して、計画から PR テキスト作成・
 | review-plan | skip | cli:gemini-4-hydrogen-high ※1 | cli:gemini-4-neon-high ※5 | cli:gemini-4-neon-xhigh | cli:\<full-id\> |
 | capture-before | skip | cli:gemini-4-hydrogen-low | cli:gemini-4-hydrogen-low | cli:gemini-4-hydrogen-low | cli:\<full-id\> |
 | implement | cli:gemini-4-hydrogen-medium | cli:gemini-4-hydrogen-xhigh | cli:gemini-4-hydrogen-xhigh | cli:gemini-pro-orchestrator-neon ※3 | cli:\<full-id\> |
-| create-pr-text | cli:gemini-4-hydrogen-low | cli:gemini-4-hydrogen-low | cli:gemini-4-hydrogen-low | cli:gemini-4-hydrogen-medium | cli:\<full-id\> |
+| pr-text | cli:gemini-4-hydrogen-low | cli:gemini-4-hydrogen-low | cli:gemini-4-hydrogen-low | cli:gemini-4-hydrogen-medium | cli:\<full-id\> |
 | test | cli:gemini-4-hydrogen-low ※2 | cli:gemini-4-hydrogen-low | cli:gemini-4-hydrogen-medium | cli:gemini-4-hydrogen-medium | cli:\<full-id\> |
 | review(親: 収集・統合) | cli:gemini-4-hydrogen-low | cli:gemini-4-hydrogen-low | cli:gemini-4-hydrogen-low | cli:gemini-4-hydrogen-low | cli:\<full-id\> |
 | └ 3 者レビュアー(review 内) | gemini-4-neon-high(正確性・副作用のみ) + Fable 5.2 + GPT-6.2 Astra | gemini-4-neon-high + Fable 5.2 + GPT-6.2 Astra | ← | ← | 既存維持 ※6 |
+| create-pr | cli:gemini-4-hydrogen-low ※8 | cli:gemini-4-hydrogen-low ※8 | cli:gemini-4-hydrogen-low ※8 | cli:gemini-4-hydrogen-low ※8 | cli:\<full-id\> ※8 |
 | quiz | skip | cli:gemini-4-hydrogen-low | cli:gemini-4-hydrogen-medium | cli:gemini-4-hydrogen-medium | cli:\<full-id\> |
 | notify-discord | cli:gemini-4-hydrogen-low | cli:gemini-4-hydrogen-low | cli:gemini-4-hydrogen-low | cli:gemini-4-hydrogen-low | cli:\<full-id\> |
 | dev 本体(状態管理・DoD ゲート・config 学習・質問リレー) | inline(セッションモデル。**Gemini 4 Hydrogen (`gemini-4-hydrogen-medium` 等) を推奨** ※4) | ← | ← | ← | inline |
@@ -101,12 +104,13 @@ GitHub issue ( $ARGUMENTS ) に対して、計画から PR テキスト作成・
 - ※2 S の test は checklist の内容に従う(UI 変更が無ければ unit テスト項目だけになり、ブラウザ操作は発生しない)
 - ※3 **XL だけ implement を Fable / `gemini-pro-orchestrator-neon` に残す**。XL の定義が「実装方式の候補間でアーキテクチャが変わる / AC が未確定」であり、**plan が具体的になりえない**(実装時にしか決まらない判断が本質的に残る)ため。agy の XL 実装では、設計判断を Neon・ファイル編集とテスト実行を Hydrogen サブエージェントへ自動分業する `gemini-pro-orchestrator-neon` を採用する。M / L は plan が「探索の代替」(正確なパス・シグネチャ・テストケース。`/plan` の「記述の原則」)まで書けている前提で Opus / Hydrogen に落とす。**M / L の effort は常に xhigh**(`dev-opus-xhigh` / `gemini-4-hydrogen-xhigh`): 低 effort はツール呼び出しを統合してターン数を減らすが、implement で減るのは**検証のターン**(テスト実行・変更後の再読・確認)であり、安くなった分だけ確認を省いた実装になるため
 - **M / L で plan が曖昧だった場合の守りは予測ではなく feedback で行う**: implement が二回目の設計をして失敗したら、test 失敗ループの内側(implement 単独リトライ。**Fable / Neon 消費 0**)が拾い、実装では直せないと判断したら `status: needs-replan` で plan 巻き戻しに出る(後述)。内側リトライが安いので、plan 具体度を事前に採点して model を振り分ける機構は置かない(指標を増やすと較正対象が増え、判定を外したときの切り分けも難しくなる)
-- ※4 **dev 本体はセッションモデルで動く唯一の部分**。14 ステップの起動・要約の受領・state 更新・HTML オープン・DoD 判定・質問リレーで **80〜100 ターン**を回し、毎ターン文脈全体を再送する(SKILL.md だけで 12〜15k、終盤 30k 前後)。
+- ※4 **dev 本体はセッションモデルで動く唯一の部分**。15 ステップの起動・要約の受領・state 更新・HTML オープン・DoD 判定・質問リレーで **80〜100 ターン**を回し、毎ターン文脈全体を再送する(SKILL.md だけで 12〜15k、終盤 30k 前後)。
   - **Claude Code**: セッションが Fable だと **どのステップより多く Fable 枠を消費しうる**(幅 50k〜2M)。dev 本体の判断(DoD 証跡の照合・attentions 追記要否・質問リレー)は Opus で足りるので、**セッションは Opus 5.5 以上を推奨**(`/model` の選択肢から明示的に選ぶ。`opus` エイリアスは Opus 5 を指しうるので使わない)
   - **agy**: Neon・Hydrogen・Carbon・Orchestrator は**同一の Gemini クォータ枠**を共有するため、セッションが Neon / Carbon / Orchestrator だと 80〜100 ターンのオーケストレーションで共通枠を大きく削る。dev 本体は **Gemini 4 Hydrogen(`gemini-4-hydrogen-medium` 推奨)** で動かす。表の Neon / Orchestrator 配置はセッションモデルに依存せず、切り替えても各ステップの model は変わらない
 - ※5 **agy における Neon × Hydrogen 2 軸構成と独立監査**: Argon 単体の廃止および Carbon の高レイテンシを踏まえ、標準の実行形態表は **Neon(上流判断・監査・XL 統括)と Hydrogen(主力実装・検証・進行)の 2 軸**に統一する(Carbon は標準表では使わず、`fixed:carbon/*` による手動エスカレーション時のみ許可)。L / XL の `review-plan` は `plan` とは別プロセスの `agy -p` として独立コンテキストで起動し、思考履歴を引き継がずに成果物のみを検証する
 - ※6 `/review` 内の 3 者並列レビュー(`gemini-4-neon-high` + `claude-fable-5-2` + `gpt-6.2-astra`)は agy 実行時もそのまま維持し、他社 2 者を含む 3 社並列で異モデル牽制を担保する
 - ※7 `design` は `research.md` の `UI 変更` が `あり(...)`(体験・画面構成の変更)のときだけ実行し、`なし` または `軽微(...)` なら dev が自動スキップする(`dev-state.json` の `skips` / `skip_reasons` に記録)。体験・UI 判断は後続の `plan` / `implement` / `test` にカスケードするため Fable / Neon を割り当てる
+- ※8 `create-pr` は開始時セットアップで「Draft PR まで作成する」を選んだ場合のみ DoD ゲート通過後に実行する(`create_pr: false` ならスキップして `dev-state.json` に記録)。作成時は `pr.md` と揃った `screenshots/before|after/` をまとめて `gh pr create --draft --attach` で投稿し、PR URL を `dev-state.json` の `pr_url` に記録する
 - 「└」の行はサブスキル内部で起動する Agent / 子プロセス。research / review が tier 引数から model / effort を決める
 - `fixed:` の検証と展開:
   - **Claude Code**: `dev-<model>-<effort>` で起動する。`<model>` が `opus` / `fable` 以外か effort が省略された場合は、**Opus 5 に落ちる可能性があるエイリアス起動はせず**、ユーザーに「定義が無い」と報告して停止する(`auto` でも)
@@ -114,7 +118,7 @@ GitHub issue ( $ARGUMENTS ) に対して、計画から PR テキスト作成・
 - normal モードで質問が発生しうるステップ(research / design / plan)は「質問リレー」で扱う(後述)。subagent / 子プロセス化のために auto に落とすことはしない(implement / test は normal でも質問せず自動進行させるため `auto` で起動する)
 - 線引きの原則: **判断が後段にカスケードするステップ(research 本体・design・plan・コードレビュアー・L/XL の review-plan・XL の implement)だけ Fable / Neon に残し、作業・診断寄りのステップは Opus 5.5 / Hydrogen に落とす**。旧モデル・軽量モデル(Opus 5 以前 / Sonnet / Haiku / Gemini 3.8 Flash)は精度リスクを取ってまで使わず、安くしたければ Opus / Hydrogen の effort を下げる
 - **implement を Fable / Neon から外す根拠**: implement は全ステップ中最大の消費源だが、plan が「探索の代替」になる具体度(正確なパス・シグネチャ・テストケース)まで書けていれば implement に残る判断は少なく、Opus 5.5 / Hydrogen(`xhigh`)で足りる。plan が具体的になりえない XL だけ Fable / `gemini-pro-orchestrator-neon` に残す(※3)
-- **effort を下げて節約してよいステップ**: 長い文書を一度に書く quiz / create-pr-text / research の執筆部分。**implement と plan では effort を下げない**(前者は減るターンが検証のターンであり、後者は判断の質がそのまま後段にカスケードする)
+- **effort を下げて節約してよいステップ**: 長い文書を一度に書く quiz / pr-text / research の執筆部分。**implement と plan では effort を下げない**(前者は減るターンが検証のターンであり、後者は判断の質がそのまま後段にカスケードする)
 
 ### 実行環境の準備(model と effort を固定する)
 
@@ -134,15 +138,16 @@ GitHub issue ( $ARGUMENTS ) に対して、計画から PR テキスト作成・
 - **triage は 3 つとも skip**(tier は主に model 選択に効くもので、inline では判定の価値が薄い)。tier 引数があればそのスキップ集合とループ上限を使い、無ければ **`M` として扱う**(`tier_source: "runtime-default"`。何も skip しない)
 - **各ステップ**: ステップ定義表の順に、サブスキルを本会話内で実行する(Skill ツール相当が無ければサブスキルの SKILL.md を読んでその指示に従う)。`models` は全ステップ `inline` と記録し、並列グループは表の順の直列で実行する。サブスキル内部のファンアウト(research / review)は各 SKILL.md の規定に従う(review は agy・Claude (`claude -p --model claude-fable-5-2 --effort high`)・Codex (`gpt-6.2-astra`) の 3 者を並列実行し、統合は実行中の AI 自身が行う)
 - **質問**: AskUserQuestion 相当の手段があればそれを、無ければ通常のメッセージで質問して回答を待つ。サブスキルも inline なので質問リレーは発生しない(サブスキルが直接質問する)。`research` / `design` で質問する場合は必ず事前に判断材料(選択肢・Pros / Cons・推奨案・モックアップ等)を `research.md/.html` または `design.md/.html` に書き出し、ビューアが開けるなら該当ページ(`#research` / `#design`)に切り替えてから質問する。入力待ちの `waiting` 記録(後述)は同様に行う
-- **省くもの**: セッションモデルの確認(セットアップ質問 2)・エージェント定義の準備(`agents_ready: null`)・タスク管理ツールが無い環境での TaskCreate 系。成果物ビューアは `/open` 相当でブラウザを開けるなら開き、開けなければ各ステップ完了時に成果物パスを案内するだけにする(`viewer: false`)
+- **省くもの**: セッションモデルの確認(セットアップ質問 3)・エージェント定義の準備(`agents_ready: null`)・タスク管理ツールが無い環境での TaskCreate 系。成果物ビューアは `/open` 相当でブラウザを開けるなら開き、開けなければ各ステップ完了時に成果物パスを案内するだけにする(`viewer: false`)
 - それ以外(ステップ順・前提成果物・ループ・DoD・config 学習)は Claude Code / agy と同じ
 
 ## 開始時セットアップ
 
-以下を **1 回の AskUserQuestion(agy では `ask_question`)にまとめて** 質問する(mode が引数で指定済みならその質問は省き、質問すべき項目が 0 件ならセットアップ質問は出さずに進む)。このセットアップ質問は mode の「質問しない」制約の適用対象外。
+以下を **1 回の AskUserQuestion(agy では `ask_question`)にまとめて** 質問する(mode が引数で指定済みなら質問 1 は省く)。このセットアップ質問は mode の「質問しない」制約の適用対象外。
 
 1. **mode**: `auto` / `normal`(推奨: `normal`)
-2. **セッションモデル**(推奨セッションモデルでないときだけ表示): `このまま続行` / `中断して /model で切り替え後に再実行`(推奨: 中断して切り替え)。理由は実行形態表 ※4
+2. **Draft PR 作成**: `DoD 通過後に push して Draft PR を作成する` / `pr.md 生成のみ(push・PR 作成はしない)`(推奨: `作成する`)
+3. **セッションモデル**(推奨セッションモデルでないときだけ表示): `このまま続行` / `中断して /model で切り替え後に再実行`(推奨: 中断して切り替え)。理由は実行形態表 ※4
 
 スキップするステップは tier から決まり、チェックポイント停止も設けない(特定ステップを飛ばしたい場合は tier 引数で調整する。例: research を飛ばすなら `S`)。
 
@@ -151,16 +156,16 @@ GitHub issue ( $ARGUMENTS ) に対して、計画から PR テキスト作成・
 セットアップ質問を出す前に、自身が動いているモデルを確認する(システムプロンプトや設定変更通知のモデル名で判定)。
 
 - **Claude Code 環境**:
-  - **Opus 5.5 以上**: 何もしない(質問 2 は出さない)
-  - **Fable**: 質問 2 を含める。理由は Fable 枠の消費(※4)
-  - **Opus 5 以前 / Sonnet / Haiku**: 質問 2 を含める。理由は dev 本体の判断精度(DoD 判定・config 学習)
+  - **Opus 5.5 以上**: 何もしない(質問 3 は出さない)
+  - **Fable**: 質問 3 を含める。理由は Fable 枠の消費(※4)
+  - **Opus 5 以前 / Sonnet / Haiku**: 質問 3 を含める。理由は dev 本体の判断精度(DoD 判定・config 学習)
   - 「中断」が選ばれたら dev-state.json を書かずに終了し、`/model` で Opus 5.5 以上を選んで `/dev <同じ引数>` を再実行するよう案内する
 - **Antigravity (`agy`) 環境**:
-  - **Gemini 4 Hydrogen(`gemini-4-hydrogen-*`)**: 何もしない(質問 2 は出さない)
-  - **Neon / Carbon / Orchestrator(および Claude Opus・Sonnet 等)**: 質問 2 を含める。理由は共通クォータ枠の大量消費(※4)
-  - **Gemini 3.8 Flash 等の旧・軽量モデル**: 質問 2 を含める。理由は dev 本体の判断精度(DoD 判定・config 学習)
+  - **Gemini 4 Hydrogen(`gemini-4-hydrogen-*`)**: 何もしない(質問 3 は出さない)
+  - **Neon / Carbon / Orchestrator(および Claude Opus・Sonnet 等)**: 質問 3 を含める。理由は共通クォータ枠の大量消費(※4)
+  - **Gemini 3.8 Flash 等の旧・軽量モデル**: 質問 3 を含める。理由は dev 本体の判断精度(DoD 判定・config 学習)
   - 「中断」が選ばれたら dev-state.json を書かずに終了し、`/model` で `Gemini 4 Hydrogen (Medium)` 等を選んで `/dev <同じ引数>` を再実行するよう案内する
-- 「続行」なら `session_model` を dev-state.json に記録して進める(**auto でも質問 2 は出す**。セットアップ質問は mode の適用対象外)
+- 「続行」なら `session_model` を dev-state.json に記録して進める(**auto でも質問 3 は出す**。セットアップ質問は mode の適用対象外)
 - `fixed:` / `full` 指定時も同じ(各ステップが上位モデルで動くことと、dev 本体が上位モデルで動くことは別の消費)
 
 セットアップ質問の直後に「実行環境の準備」(前述)を行い、`agents_ready` を dev-state.json に記録する。
@@ -182,6 +187,8 @@ GitHub issue ( $ARGUMENTS ) に対して、計画から PR テキスト作成・
   "issue": 123,
   "issue_url": "https://github.com/<owner>/<repo>/issues/123",
   "mode": "normal",
+  "create_pr": true,
+  "pr_url": null,
   "tier": "M",
   "tier_source": "gemini-decision",
   "fixed": null,
@@ -200,6 +207,7 @@ GitHub issue ( $ARGUMENTS ) に対して、計画から PR テキスト作成・
 ```
 
 - `issue_url` はセットアップ時に `gh issue view <issue> --json url -q .url` で取得して記録する(ビューアがリンクにする。取得できなければ省略)
+- `create_pr` はセットアップ質問で選んだ Draft PR 作成の有無(`true` / `false`)。`pr_url` は `create-pr` ステップで作成・更新した PR の URL(未作成時は `null`)
 - `skips` は tier から導出した結果(自動スキップ含む)の記録。人が選ぶ項目ではない
 - `fixed` は `fixed:` 指定時のみ `{ "model": "opus", "effort": "high" }` (agy では `{ "model": "neon", "effort": "high" }` のようにモデル名と effort に分けて記録する — ビューアが `<model>/<effort>` で表示するため)
 - `models` は各ステップを実際に起動した `<model>/<effort>` またはフル ID(`gemini-4-neon-high` 等)の記録(ループで再実行しても同じ model なら上書きでよい)。`timings` はステップの開始・完了時刻(ISO 8601)。どちらもビューアの dashboard が表示する。`agents` は質問リレーの再開に使う識別子(Claude Code は `agentId`、agy は `--output-format json` で返る `conversation_id`。ステップ完了時に消してよい)
@@ -305,7 +313,8 @@ TaskCreate 系ツールがある環境(Claude Code)では、tier 確定後(tier 
   - implement: 変更ファイル数、Deviations の件数と要旨、lint / type check の結果
   - review: must / should / nit の件数、複数一致(3 者 / 2 者)の件数、ブロッカー概要、総合判断
   - test: 失敗項目の有無と件数、compare.html の有無
-  - capture / create-pr-text / quiz / notify-discord: 生成した成果物のパスと要点(capture はスキップ理由があればそれ)
+  - capture / pr-text / quiz / notify-discord: 生成した成果物のパスと要点(capture はスキップ理由があればそれ)
+  - create-pr: 作成・更新した PR URL、状態(Draft / Ready)、添付した画像件数(スキップ・失敗時は理由)
 
 ### 質問リレー(normal モードの subagent / 子プロセスからの質問)
 
@@ -366,13 +375,13 @@ questions.json のフォーマット(AskUserQuestion と同じ構造):
 
 ### 並列グループの実行
 
-- **グループ A(create-pr-text ∥ test)**: 2 つの subagent(agy では 2 つの `run_command`)を**同一ターンで並列起動**する。両方の完了を確認してから review へ進む(`test` は `auto` 実行のため質問リレーは発生しない)
-- **グループ B(quiz ∥ notify-discord)**: 同様に同一ターンで並列起動し、両方の完了を確認してから `/dev` を終了する
+- **グループ A(pr-text ∥ test)**: 2 つの subagent(agy では 2 つの `run_command`)を**同一ターンで並列起動**する。両方の完了を確認してから review へ進む(`test` は `auto` 実行のため質問リレーは発生しない)
+- **グループ B(quiz ∥ notify-discord)**: DoD ゲートと `create-pr`(選択時)の後に同一ターンで並列起動し、両方の完了を確認してから `/dev` を終了する
 - グループ内の片方がスキップされた場合、残りを単独で通常実行する
 
 ### notify-discord への引数
 
-dev が実施内容のサマリを組み立てて `/notify-discord <サマリ>` として渡す。**pitch の要領**(結論・成果を先頭に、続けて要点)で構成する: 何ができたか(1-2 行)→ tier と使ったモデル → テスト・レビュー結果の要点 → 実施ステップ → 主要成果物のパス(詳細な解説は quiz.html の解説パートを案内)。notify-discord 側からユーザーへの質問が発生しない状態で呼び出すこと(設定ファイルの存在のみ確認し、URL の値は読み込まない。設定ファイルが無い場合のみ、そのステップを inline で実行する)。
+dev が実施内容のサマリを組み立てて `/notify-discord <サマリ>` として渡す。**pitch の要領**(結論・成果を先頭に、続けて要点)で構成する: 何ができたか(1-2 行)→ 作成した Draft PR の URL(`pr_url` がある場合)→ tier と使ったモデル → テスト・レビュー結果の要点 → 実施ステップ → 主要成果物のパス(詳細な解説は quiz.html の解説パートを案内)。notify-discord 側からユーザーへの質問が発生しない状態で呼び出すこと(設定ファイルの存在のみ確認し、URL の値は読み込まない。設定ファイルが無い場合のみ、そのステップを inline で実行する)。
 
 ## ループ(4 種)と上限
 
@@ -394,17 +403,17 @@ test 失敗ループは **内側(implement 単独リトライ)と外側(plan 巻
 - **implement が `status: needs-replan` を返したら、内側カウントに関わらず即座に外側へエスカレーションする**(「計画を直さないと実装では直せない」という implement 側からの申告)。返ってきた「plan の何を直す必要があるか」を `/plan` の再実行プロンプトに渡す
 - review 差し戻しループの implement も同様に `fix` で起動し、must 指摘をプロンプトに渡す
 - 再計画・修正時は `tmp/issues/<issue番号>/` の既存成果物を新規作成し直すのではなく、失敗・指摘内容を反映して**更新**する
-- **review ループで実装が変わった場合は pr.md も更新する**(create-pr-text を実行形態表どおり再実行)
+- **review ループで実装が変わった場合は pr.md も更新する**(pr-text を実行形態表どおり再実行)
 - ループ再突入時の確認頻度は mode に従う(auto: 確認なし、normal: 再計画時の方針選択のみ)
 
 ## 完了の定義(DoD)ゲート
 
-review ループを抜けたら、グループ B に進む前に plan.md の「完了の定義(Definition of Done)」を読み、各項目の充足を検証する。
+review ループを抜けたら、`create-pr` / グループ B に進む前に plan.md の「完了の定義(Definition of Done)」を読み、各項目の充足を検証する。
 
 - 各項目を**証跡に基づいて**判定する(例: checklist.html の全項目が checked / review.md の must が 0 / lint・type check が pass / 必要なドキュメント更新済み)
 - 判定結果を dev-state.json に記録する
 - **未充足項目がある場合**: 対応するループに戻る。checklist 由来の未充足は **まず test の内側ループ**(implement 単独リトライ)に戻し、内側が上限到達済みなら外側へ。review 由来は review ループへ。該当ループが上限到達済みならユーザーに報告して判断を仰ぐ
-- 全項目充足でグループ B へ進む
+- 全項目充足で `create-pr`(`create_pr: true` の場合)を実行し、続けてグループ B へ進む
 
 ## config への学習機構(手戻りを防御に変換する)
 

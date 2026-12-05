@@ -295,7 +295,7 @@ function show(key) {
   $('cur').textContent = p.file; $('curStep').textContent = stepStatus(p.step) ? `(${p.step}: ${stepStatus(p.step)})` : '';
   render();
 }
-const STEPS = ['triage-initial','research','triage-confirm','design','plan','triage-promote','review-plan','capture-before','implement','create-pr-text','test','review','quiz','notify-discord'];
+const STEPS = ['triage-initial','research','triage-confirm','design','plan','triage-promote','review-plan','capture-before','implement','pr-text','test','review','create-pr','quiz','notify-discord'];
 const esc = v => String(v ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const issueLink = (ds, text) => ds.issue_url ? `<a class="issue" href="${esc(ds.issue_url)}" target="_blank" rel="noopener">${text}</a>` : text;
 const badge = st => {
@@ -533,6 +533,7 @@ function renderDash() {
     ['tier', `${ds.tier ?? '—'}${ds.tier_source ? ` <span class="note">(${esc(ds.tier_source)})</span>` : ''}${ds.fixed ? ` <span class="note">fixed ${esc(ds.fixed.model)}/${esc(ds.fixed.effort)}</span>` : ''}`],
     ['mode', ds.mode ?? '—'], ['runtime', `<span class="mono">${esc(ds.runtime ?? '—')}</span>`], ['session model', `<span class="mono">${esc(ds.session_model ?? '—')}</span>`],
     ['agents', ds.agents_ready === false ? '<span class="badge b-fail">not ready</span>' : ds.agents_ready ? '<span class="badge b-done">ready</span>' : '—'],
+    ...(ds.pr_url ? [['pr', `<a class="issue" href="${esc(ds.pr_url)}" target="_blank" rel="noopener">${esc(ds.pr_url.replace(/^https?:\/\/github\.com\/[^/]+\/[^/]+\/pull\//, '#'))}</a>`]] : []),
   ].map(([k, v]) => `<div class="card"><div class="k">${k}</div><div class="v">${v}</div></div>`).join('');
   const rows = STEPS.map(k => {
     const m = models[k] ? models[k] : (steps[k]?.startsWith('skipped') ? '' : '');

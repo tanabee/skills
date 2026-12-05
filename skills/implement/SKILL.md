@@ -94,7 +94,7 @@ GitHub issue ( $ARGUMENTS ) の内容をもとに実装を行う。
 5. `plan.md` のタスクを上から順に実装する。各タスクの影響範囲に記載されたファイルを確認してから変更する。計画とのズレが出たら implementation-notes.md に記録する
 6. 各タスクの完了条件を満たしていることを確認し、`/simplify` スキルでコードを整理した後、変更を適切な単位でコミットして `tmp/issues/<issue番号>/diff.patch` を更新し、次のタスクに進む
 7. 全タスク完了後、既存のテストがあれば実行して通ることを確認し(追加修正があればコミット)、`tmp/issues/<issue番号>/diff.patch` を最終更新する
-8. 実装の解説を `tmp/issues/<issue番号>/report.md` に書き出す(**md が正**。`/review` / `/quiz` / `/create-pr-text` はこちらを読む。implementation-notes.md を材料にする)。続けて同じ内容を人間用に `report.html` としてレンダリングする(タスクのカード化・テスト結果の色分けなどはこちらに)。更新時は **md → html の順で両方に反映する**
+8. 実装の解説を `tmp/issues/<issue番号>/report.md` に書き出す(**md が正**。`/review` / `/quiz` / `/create-pr` はこちらを読む。implementation-notes.md を材料にする)。続けて同じ内容を人間用に `report.html` としてレンダリングする(タスクのカード化・テスト結果の色分けなどはこちらに)。更新時は **md → html の順で両方に反映する**
 
 ### 出力構造(必須セクション)
 

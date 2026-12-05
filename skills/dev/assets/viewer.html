@@ -45,6 +45,7 @@
   main .bar b { color:var(--text); }
   main .bar a { color:var(--accent); text-decoration:none; margin-left:auto; }
   .waitpill { display:inline-flex; align-items:center; gap:6px; padding:2px 10px; border-radius:12px; background:var(--wait); color:#fff; font-weight:600; font-size:12px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:60%; }
+  .waitpill.clickable { cursor:pointer; }
   .waitpill[hidden] { display:none; }
   .runpill { display:inline-flex; align-items:center; gap:6px; padding:2px 10px; border-radius:12px; background:color-mix(in srgb, var(--run) 18%, transparent); color:var(--run); font-weight:600; font-size:12px; white-space:nowrap; cursor:pointer; }
   .runpill .dot { width:7px; height:7px; border-radius:50%; background:var(--run); animation:pulse 1.2s infinite; }
@@ -165,7 +166,7 @@ const VIEW_MODE_KEY = 'dev-viewer:diff-view';
 let savedViewed = {}, savedViewMode = 'unified';
 try { savedViewed = JSON.parse(localStorage.getItem(VIEWED_KEY) || '{}') || {}; } catch {}
 try { const m = localStorage.getItem(VIEW_MODE_KEY); if (m === 'split' || m === 'unified') savedViewMode = m; } catch {}
-const state = { hashes:{}, seen:{}, current:null, devState:null, diffText:null, collapsedFiles:new Set(Object.keys(savedViewed)), viewed:savedViewed, diffView:savedViewMode };
+const state = { hashes:{}, seen:{}, current:null, devState:null, diffText:null, lastWaitKey:undefined, collapsedFiles:new Set(Object.keys(savedViewed)), viewed:savedViewed, diffView:savedViewMode };
 const saveViewed = () => { try { localStorage.setItem(VIEWED_KEY, JSON.stringify(state.viewed)); } catch {} };
 const $ = id => document.getElementById(id);
 const hash = s => { let h = 5381; for (let i = 0; i < s.length; i++) h = (h * 33) ^ s.charCodeAt(i); return h >>> 0; };
@@ -183,7 +184,7 @@ async function probe(file, isDiff) {
     return null;
   }
 }
-async function poll() {
+async function poll(fromHash = false) {
   try { const r = await fetch(dir + 'dev-state.json', { cache:'no-store' }); state.devState = r.ok ? await r.json() : null; } catch { state.devState = null; }
   const results = await Promise.all(PAGES.map(p => p.file ? probe(p.file, p.diff) : Promise.resolve(state.devState ? hash(JSON.stringify(state.devState)) : null)));
   let changedCurrent = false;
@@ -192,18 +193,40 @@ async function poll() {
     if (h !== null && state.hashes[p.key] !== undefined && state.hashes[p.key] !== h) { state.seen[p.key] = false; if (state.current === p.key) changedCurrent = true; }
     state.hashes[p.key] = h;
   });
+  const w = waiting(), wKey = waitKey(w), wTarget = w && w.kind === 'question' ? waitTarget(w) : null;
+  if (!w) {
+    state.lastWaitKey = null;
+  } else if (state.lastWaitKey === undefined || (wTarget && state.current === wTarget.key)) {
+    state.lastWaitKey = wKey;
+  } else if (!fromHash && wTarget && wKey !== state.lastWaitKey && $('auto').checked && state.current === 'dashboard') {
+    state.lastWaitKey = wKey;
+    show(wTarget.key);
+    $('status').textContent = new Date().toLocaleTimeString('ja-JP');
+    return;
+  }
   render();
   if (changedCurrent && $('auto').checked) {
     if (state.current === 'dashboard') { renderDash(); state.seen.dashboard = true; }
     else if (state.current === 'implement') { renderDiff(); state.seen.implement = true; }
     else reloadFrame();
   }
-  else if (state.current === 'dashboard' && state.devState && (waiting() || runningStep())) renderDash();
+  else if (state.current === 'dashboard' && state.devState && (w || runningStep())) renderDash();
   else if (state.current === 'implement' && state.devState) renderDiff();
   $('status').textContent = new Date().toLocaleTimeString('ja-JP');
 }
-const WAIT_KINDS = { question:'サブスキルからの質問(質問リレー)', checkpoint:'チェックポイント停止', 'tier-confirm':'tier 確定の確認', prerequisite:'前提成果物欠如の確認', 'config-approval':'config 追記の承認', 'loop-limit':'ループ上限 / DoD 未充足の報告', resume:'再開の確認' };
+const WAIT_KINDS = { question:'サブスキルからの質問(質問リレー)', 'loop-limit':'ループ上限 / DoD 未充足の報告', resume:'再開の確認' };
 const waiting = () => { const w = state.devState?.waiting; return w && typeof w === 'object' ? w : null; };
+const waitKey = w => w ? `${w.kind ?? ''}:${w.step ?? ''}:${w.page ?? ''}:${w.since ?? ''}` : null;
+const waitTarget = w => {
+  if (!w) return null;
+  if (w.page) { const p = PAGES.find(x => x.key === w.page && isAvail(x)); if (p) return p; }
+  if (w.step) {
+    const p = PAGES.find(x => x.step === w.step && isAvail(x));
+    if (p) return p;
+    if (w.step === 'plan') { const r = PAGES.find(x => x.key === 'research' && isAvail(x)); if (r) return r; }
+  }
+  return null;
+};
 const runningStep = () => STEPS.find(k => state.devState?.steps?.[k] && !/^(completed|skipped)/.test(state.devState.steps[k])) || null;
 const waitLabel = w => WAIT_KINDS[w.kind] || w.kind || '回答待ち';
 const waitSince = w => w.since && !isNaN(new Date(w.since)) ? fmtDur(Math.max(0, Date.now() - new Date(w.since))) : '';
@@ -220,7 +243,13 @@ function renderWaiting() {
   document.querySelector('nav').classList.toggle('waiting', !!w);
   const pill = $('waitBar');
   pill.hidden = !w;
-  if (w) { const t = waitSince(w); pill.textContent = `⏸ 回答待ち: ${waitLabel(w)}${w.step ? ` (${w.step})` : ''}${t ? ` · ${t}` : ''}`; pill.title = w.summary || ''; }
+  if (w) {
+    const t = waitSince(w), target = waitTarget(w);
+    pill.textContent = `⏸ 回答待ち: ${waitLabel(w)}${w.step ? ` (${w.step})` : ''}${t ? ` · ${t}` : ''}${target && state.current !== target.key ? ` · ${target.label} を見る →` : ''}`;
+    pill.title = w.summary || '';
+    pill.classList.toggle('clickable', !!target);
+    pill.onclick = target ? () => show(target.key) : null;
+  }
   const rpill = $('runBar');
   rpill.hidden = !!w || !run;
   if (!w && run) {
@@ -255,6 +284,7 @@ function render() {
 function show(key) {
   const p = PAGES.find(x => x.key === key); if (!p) return;
   state.current = key; state.seen[key] = true;
+  const w = waiting(); if (w && w.kind === 'question' && waitTarget(w)?.key === key) state.lastWaitKey = waitKey(w);
   location.hash = key;
   $('empty').hidden = true;
   if (!p.file) { $('frame').hidden = true; $('dash').hidden = false; $('diff').hidden = true; $('raw').hidden = true; $('cur').textContent = 'dev-state.json'; $('curStep').textContent = ''; renderDash(); render(); return; }
@@ -495,8 +525,8 @@ function renderDash() {
   const steps = ds.steps ?? {}, models = ds.models ?? {}, timings = ds.timings ?? {}, loops = ds.loops ?? {};
   const done = STEPS.filter(k => /^(completed|skipped)/.test(steps[k] ?? '')).length;
   const running = runningStep();
-  const w = waiting();
-  const banner = w ? `<div class="banner"><b>⏸ ユーザーの回答待ち</b><span>${esc(waitLabel(w))}</span>${w.step ? `<span class="mono">${esc(w.step)}</span>` : ''}${waitSince(w) ? `<span class="muted">${esc(waitSince(w))} 経過</span>` : ''}${w.summary ? `<span class="note">${esc(w.summary)}</span>` : ''}<span class="note">ターミナルに戻って回答すると再開します</span></div>` : '';
+  const w = waiting(), wTarget = waitTarget(w);
+  const banner = w ? `<div class="banner"><b>⏸ ユーザーの回答待ち</b><span>${esc(waitLabel(w))}</span>${w.step ? `<span class="mono">${esc(w.step)}</span>` : ''}${waitSince(w) ? `<span class="muted">${esc(waitSince(w))} 経過</span>` : ''}${wTarget ? `<button class="diff-btn" style="margin-left:auto" onclick="show('${esc(wTarget.key)}')">判断材料を見る (${esc(wTarget.file || wTarget.label)}) →</button>` : ''}${w.summary ? `<span class="note">${esc(w.summary)}</span>` : ''}<span class="note">ターミナルに戻って回答すると再開します</span></div>` : '';
   const cards = [
     ['issue', issueLink(ds, `#${esc(ds.issue ?? '?')}`) + (ds.issue_url ? ` <span class="note">${esc(ds.issue_url.replace(/^https?:\/\/github\.com\//, '').replace(/\/issues\/\d+$/, ''))}</span>` : '')], ['status', w ? `<span class="badge b-wait">waiting</span> <span class="note">${esc(waitLabel(w))}</span>` : ds.status ?? (running ? `running: ${running}` : '—')],
     ['tier', `${ds.tier ?? '—'}${ds.tier_source ? ` <span class="note">(${esc(ds.tier_source)})</span>` : ''}${ds.fixed ? ` <span class="note">fixed ${esc(ds.fixed.model)}/${esc(ds.fixed.effort)}</span>` : ''}`],
@@ -512,7 +542,7 @@ function renderDash() {
   const loopRows = Object.entries(loops).map(([k, v]) => `<tr><td class="mono">${esc(k)}</td><td>${esc(v)}</td></tr>`).join('');
   const fails = (ds.test_failures ?? []).map((r, i) => `<tr><td>round ${i+1}</td><td>${r.map(esc).join('<br>')}</td></tr>`).join('');
   const dod = Object.entries(ds.dod ?? {}).map(([k, v]) => `<tr><td class="mono">${esc(k)}</td><td>${esc(v)}</td></tr>`).join('');
-  const extra = [['direction', ds.direction], ['checkpoints', (ds.checkpoints ?? []).join(', ')], ['effort_advised', ds.effort_advised],
+  const extra = [['direction', ds.direction], ['effort_advised', ds.effort_advised],
     ['triage_confirm', ds.triage_confirm_result && `${ds.triage_confirm_result.tier} (${ds.triage_confirm_result.source}) ${ds.triage_confirm_result.note ?? ''}`]]
     .filter(([, v]) => v).map(([k, v]) => `<tr><td class="mono">${k}</td><td>${esc(v)}</td></tr>`).join('');
   $('dash').innerHTML = `
@@ -533,14 +563,19 @@ function reloadFrame() {
   f.onload = () => { try { f.contentWindow.scrollTo(0, y); } catch {} f.onload = null; state.seen[state.current] = true; render(); };
   f.contentWindow.location.reload();
 }
-window.addEventListener('hashchange', () => { const k = location.hash.slice(1); const p = PAGES.find(x => x.key === k); if (k && k !== state.current && isAvail(p)) show(k); });
+window.addEventListener('hashchange', async () => {
+  const k = location.hash.slice(1), p = PAGES.find(x => x.key === k);
+  if (!p || k === state.current) return;
+  await poll(true);
+  if (location.hash.slice(1) === k && k !== state.current && isAvail(p)) show(k);
+});
 document.addEventListener('keydown', e => {
   if (e.target.tagName === 'INPUT' || !['j','k'].includes(e.key)) return;
   const avail = PAGES.filter(isAvail); const i = avail.findIndex(p => p.key === state.current);
   const n = avail[(i + (e.key === 'j' ? 1 : -1) + avail.length) % avail.length]; if (n) show(n.key);
 });
 (async () => {
-  await poll();
+  await poll(true);
   const want = location.hash.slice(1);
   const first = PAGES.find(p => p.key === want && isAvail(p)) || (state.devState ? PAGES[0] : [...PAGES].reverse().find(isAvail));
   if (first) show(first.key);

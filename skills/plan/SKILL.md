@@ -33,7 +33,7 @@ plan.md は `/implement` が持つ**唯一の文脈**(あとは自力の grep �
 
 - `<issue>`: issue 番号(`123`、`#123`)または URL
 - `[mode]`: `auto` / `normal`。`auto` の場合、本スキル内ではユーザーに質問せず、選択・判断はすべて推奨案で自動決定して、その選択理由と置いた仮定を plan.md に明記する。省略時は `normal` 相当(質問する)
-- **subagent として実行され AskUserQuestion が使えない場合**(`/dev` から起動されたとき): `normal` でも直接は質問できない。質問は呼び出し元の指示どおり `tmp/issues/<issue番号>/questions.json`(AskUserQuestion と同じ構造: `question` / `header` / `multiSelect` / `options[]`)に書き、最終メッセージを `status: needs-input` として一旦終了する。回答(`answers`)が渡されたら文脈を保ったまま続きから進める
+- **subagent として実行され AskUserQuestion が使えない場合**(`/dev` から起動されたとき): `normal` でも直接は質問できない。質問は呼び出し元の指示どおり `tmp/issues/<issue番号>/questions.json`(AskUserQuestion と同じ構造: `question` / `header` / `multiSelect` / `options[]`)に書き、最終メッセージを `status: needs-input` として一旦終了する(なお `research.html` が無い状態で質問する場合は、先に判断材料(背景・選択肢・Pros / Cons・推奨案)を `plan.md` と `plan.html` に書き出してから質問する)。回答(`answers`)が渡されたら文脈を保ったまま続きから進める
 - `[lite]`: 簡易計画モード。`/dev` が難易度 tier `S`(1〜2 ファイルの定型・局所変更、副作用なし)と判定した issue で使う。research.md を前提とせず、手順を次のように縮める:
   - step 3: `gh issue view` から AC を直接抽出する(research の fallback と同じ)。AC が曖昧なら通常どおり質問(`auto` は仮定を明記)
   - step 4: 候補列挙をせず、既存パターンに沿った 1 方式を採用し 1 行で理由を書く
@@ -66,7 +66,7 @@ plan.md は `/implement` が持つ**唯一の文脈**(あとは自力の grep �
 
 - `research.md` の「実装方法の候補」セクションから候補を読み込む
 - 各候補の概要・Pros / Cons・推奨度を整理して `AskUserQuestion` で **ユーザーに選択してもらう**(自由入力でのフィードバックも受け付ける)。**`auto` の場合は質問せず推奨度最上位の案を採用し、選択理由を plan.md に記録する**
-- `research.md` が無い場合は本スキル内でコードベース調査 + 候補列挙を行ってから選択する
+- `research.md` が無い場合は本スキル内でコードベース調査 + 候補列挙(Pros / Cons・推奨度)を行い、`plan.md` / `plan.html` に判断材料を書き出してから選択する
 - 再計画モード(既存 `plan.md` がある)の場合: 既存計画で選択された方式を尊重し、変更が必要な場合のみ再選択する(`auto` 以外はユーザーに確認)
 
 ### 5. 副作用 identifier の抽出

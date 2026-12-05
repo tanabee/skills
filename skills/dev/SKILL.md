@@ -20,7 +20,7 @@ GitHub issue ( $ARGUMENTS ) に対して、計画から PR テキスト作成・
 
 ## ステップ定義表
 
-**本スキルにおけるステップの唯一の定義**。チェックポイント選択・タスク登録・実行手順はすべてこの表と次の「実行形態表」を参照する。ステップを増減する場合はこの 2 表の修正だけで完結させること。
+**本スキルにおけるステップの唯一の定義**。タスク登録・実行手順はすべてこの表と次の「実行形態表」を参照する。ステップを増減する場合はこの 2 表の修正だけで完結させること。
 
 | # | ステップ | 呼び出し | 主な成果物 | 前提成果物 | 並列 |
 |---|---|---|---|---|---|
@@ -31,9 +31,9 @@ GitHub issue ( $ARGUMENTS ) に対して、計画から PR テキスト作成・
 | 5 | triage-promote | `/triage <issue> promote` | triage.json | plan.md | — |
 | 6 | review-plan | `/review-plan <issue>` | review-plan.md/.html | plan.md, checklist.html | — |
 | 7 | capture-before | `/capture <issue> before auto` | screenshots/before/ | checklist.html | — |
-| 8 | implement | `/implement <issue> <mode>`(ループからの再実行は `… <mode> fix`) | コード, diff.patch, implementation-notes.md, report.md/.html | plan.md | — |
+| 8 | implement | `/implement <issue> auto`(ループからの再実行は `/implement <issue> auto fix`) | コード, diff.patch, implementation-notes.md, report.md/.html | plan.md | — |
 | 9 | create-pr-text | `/create-pr-text <issue>` | pr.md | plan.md, report.md | A |
-| 10 | test | `/test <issue> <mode>` | checklist.html 更新, screenshots/after/, compare.html | checklist.html, implementation-notes.md | A |
+| 10 | test | `/test <issue> auto` | checklist.html 更新, screenshots/after/, compare.html | checklist.html, implementation-notes.md | A |
 | 11 | review | `/review <issue> <tier>` | review.md/.html | 実装済みコード | — |
 | 12 | quiz | `/quiz <issue>` | quiz.html | report.md, review.md | B |
 | 13 | notify-discord | `/notify-discord <サマリ>` | — | — | B |
@@ -98,7 +98,7 @@ GitHub issue ( $ARGUMENTS ) に対して、計画から PR テキスト作成・
 - ※3 **XL だけ implement を Fable / `gemini-pro-orchestrator-neon` に残す**。XL の定義が「実装方式の候補間でアーキテクチャが変わる / AC が未確定」であり、**plan が具体的になりえない**(実装時にしか決まらない判断が本質的に残る)ため。agy の XL 実装では、設計判断を Neon・ファイル編集とテスト実行を Hydrogen サブエージェントへ自動分業する `gemini-pro-orchestrator-neon` を採用する。M / L は plan が「探索の代替」(正確なパス・シグネチャ・テストケース。`/plan` の「記述の原則」)まで書けている前提で Opus / Hydrogen に落とす。**M / L の effort は常に xhigh**(`dev-opus-xhigh` / `gemini-4-hydrogen-xhigh`): 低 effort はツール呼び出しを統合してターン数を減らすが、implement で減るのは**検証のターン**(テスト実行・変更後の再読・確認)であり、安くなった分だけ確認を省いた実装になるため
 - **M / L で plan が曖昧だった場合の守りは予測ではなく feedback で行う**: implement が二回目の設計をして失敗したら、test 失敗ループの内側(implement 単独リトライ。**Fable / Neon 消費 0**)が拾い、実装では直せないと判断したら `status: needs-replan` で plan 巻き戻しに出る(後述)。内側リトライが安いので、plan 具体度を事前に採点して model を振り分ける機構は置かない(指標を増やすと較正対象が増え、判定を外したときの切り分けも難しくなる)
 - ※4 **dev 本体はセッションモデルで動く唯一の部分**。13 ステップの起動・要約の受領・state 更新・HTML オープン・DoD 判定・質問リレーで **80〜100 ターン**を回し、毎ターン文脈全体を再送する(SKILL.md だけで 12〜15k、終盤 30k 前後)。
-  - **Claude Code**: セッションが Fable だと **どのステップより多く Fable 枠を消費しうる**(幅 50k〜2M)。dev 本体の判断(DoD 証跡の照合・attentions 追記要否・チェックポイント報告)は Opus で足りるので、**セッションは Opus 5.5 以上を推奨**(`/model` の選択肢から明示的に選ぶ。`opus` エイリアスは Opus 5 を指しうるので使わない)
+  - **Claude Code**: セッションが Fable だと **どのステップより多く Fable 枠を消費しうる**(幅 50k〜2M)。dev 本体の判断(DoD 証跡の照合・attentions 追記要否・質問リレー)は Opus で足りるので、**セッションは Opus 5.5 以上を推奨**(`/model` の選択肢から明示的に選ぶ。`opus` エイリアスは Opus 5 を指しうるので使わない)
   - **agy**: Neon・Hydrogen・Carbon・Orchestrator は**同一の Gemini クォータ枠**を共有するため、セッションが Neon / Carbon / Orchestrator だと 80〜100 ターンのオーケストレーションで共通枠を大きく削る。dev 本体は **Gemini 4 Hydrogen(`gemini-4-hydrogen-medium` 推奨)** で動かす。表の Neon / Orchestrator 配置はセッションモデルに依存せず、切り替えても各ステップの model は変わらない
 - ※5 **agy における Neon × Hydrogen 2 軸構成と独立監査**: Argon 単体の廃止および Carbon の高レイテンシを踏まえ、標準の実行形態表は **Neon(上流判断・監査・XL 統括)と Hydrogen(主力実装・検証・進行)の 2 軸**に統一する(Carbon は標準表では使わず、`fixed:carbon/*` による手動エスカレーション時のみ許可)。L / XL の `review-plan` は `plan` とは別プロセスの `agy -p` として独立コンテキストで起動し、思考履歴を引き継がずに成果物のみを検証する
 - ※6 `/review` 内の 3 者並列レビュー(`gemini-4-neon-high` + `claude-fable-5-2` + `gpt-6.2-astra`)は agy 実行時もそのまま維持し、他社 2 者を含む 3 社並列で異モデル牽制を担保する
@@ -106,7 +106,7 @@ GitHub issue ( $ARGUMENTS ) に対して、計画から PR テキスト作成・
 - `fixed:` の検証と展開:
   - **Claude Code**: `dev-<model>-<effort>` で起動する。`<model>` が `opus` / `fable` 以外か effort が省略された場合は、**Opus 5 に落ちる可能性があるエイリアス起動はせず**、ユーザーに「定義が無い」と報告して停止する(`auto` でも)
   - **agy**: `fixed:<model>/<effort>` は `gemini-4-<model>-<effort>` に展開する(`fixed:gemini-4-...` / `fixed:gemini-pro-orchestrator-neon` 等のフル ID 直接指定も可)。有効なフル ID は `gemini-4-neon-{low,medium,high,xhigh}`・`gemini-4-hydrogen-{low,medium,high,xhigh}`・`gemini-4-carbon-{low,medium,high}`・`gemini-pro-orchestrator-neon` の **12 種のみ**(Carbon は手動エスカレーション用に許可)。存在しない組み合わせ(例: `carbon/xhigh`、廃止済みの `argon/*`、effort 省略)や粗いエイリアス(`pro` / `flash`)が指定された場合は fallback せず「定義が無い」と報告して停止する(`auto` でも)
-- normal モードで質問が発生しうるステップ(research / plan / implement / test)は「質問リレー」で扱う(後述)。subagent / 子プロセス化のために auto に落とすことはしない
+- normal モードで質問が発生しうるステップ(research / plan)は「質問リレー」で扱う(後述)。subagent / 子プロセス化のために auto に落とすことはしない(implement / test は normal でも質問せず自動進行させるため `auto` で起動する)
 - 線引きの原則: **判断が後段にカスケードするステップ(research 本体・plan・コードレビュアー・L/XL の review-plan・XL の implement)だけ Fable / Neon に残し、作業・診断寄りのステップは Opus 5.5 / Hydrogen に落とす**。旧モデル・軽量モデル(Opus 5 以前 / Sonnet / Haiku / Gemini 3.8 Flash)は精度リスクを取ってまで使わず、安くしたければ Opus / Hydrogen の effort を下げる
 - **implement を Fable / Neon から外す根拠**: implement は全ステップ中最大の消費源だが、plan が「探索の代替」になる具体度(正確なパス・シグネチャ・テストケース)まで書けていれば implement に残る判断は少なく、Opus 5.5 / Hydrogen(`xhigh`)で足りる。plan が具体的になりえない XL だけ Fable / `gemini-pro-orchestrator-neon` に残す(※3)
 - **effort を下げて節約してよいステップ**: 長い文書を一度に書く quiz / create-pr-text / research の執筆部分。**implement と plan では effort を下げない**(前者は減るターンが検証のターンであり、後者は判断の質がそのまま後段にカスケードする)
@@ -128,35 +128,34 @@ GitHub issue ( $ARGUMENTS ) に対して、計画から PR テキスト作成・
 - **判別**: 開始時に利用可能なツールを見て、`subagent_type` を取る Agent ツールがあれば `"claude-code"`、`invoke_subagent` / `ask_question` があれば `"agy"`、それ以外は「その他」(例 `"codex"`)として dev-state.json の `runtime` に記録する
 - **triage は 3 つとも skip**(tier は主に model 選択に効くもので、inline では判定の価値が薄い)。tier 引数があればそのスキップ集合とループ上限を使い、無ければ **`M` として扱う**(`tier_source: "runtime-default"`。何も skip しない)
 - **各ステップ**: ステップ定義表の順に、サブスキルを本会話内で実行する(Skill ツール相当が無ければサブスキルの SKILL.md を読んでその指示に従う)。`models` は全ステップ `inline` と記録し、並列グループは表の順の直列で実行する。サブスキル内部のファンアウト(research / review)は各 SKILL.md の規定に従う(review は agy・Claude (`claude -p --model claude-fable-5-2 --effort high`)・Codex (`gpt-6.2-astra`) の 3 者を並列実行し、統合は実行中の AI 自身が行う)
-- **質問**: AskUserQuestion 相当の手段があればそれを、無ければ通常のメッセージで質問して回答を待つ。サブスキルも inline なので質問リレーは発生しない(サブスキルが直接質問する)。入力待ちの `waiting` 記録(後述)は同様に行う
-- **省くもの**: セッションモデルの確認(セットアップ質問 3)・エージェント定義の準備(`agents_ready: null`)・タスク管理ツールが無い環境での TaskCreate 系。成果物ビューアは `/open` 相当でブラウザを開けるなら開き、開けなければ各ステップ完了時に成果物パスを案内するだけにする(`viewer: false`)
-- それ以外(ステップ順・前提成果物・ループ・DoD・config 学習・チェックポイント)は Claude Code / agy と同じ
+- **質問**: AskUserQuestion 相当の手段があればそれを、無ければ通常のメッセージで質問して回答を待つ。サブスキルも inline なので質問リレーは発生しない(サブスキルが直接質問する)。`research` で質問する場合は必ず事前に判断材料(選択肢・Pros / Cons・推奨案)を `research.md` / `research.html` に書き出し、ビューアが開けるなら `#research` に切り替えてから質問する。入力待ちの `waiting` 記録(後述)は同様に行う
+- **省くもの**: セッションモデルの確認(セットアップ質問 2)・エージェント定義の準備(`agents_ready: null`)・タスク管理ツールが無い環境での TaskCreate 系。成果物ビューアは `/open` 相当でブラウザを開けるなら開き、開けなければ各ステップ完了時に成果物パスを案内するだけにする(`viewer: false`)
+- それ以外(ステップ順・前提成果物・ループ・DoD・config 学習)は Claude Code / agy と同じ
 
 ## 開始時セットアップ
 
-以下を **1 回の AskUserQuestion(agy では `ask_question`)にまとめて** 質問する(mode が引数で指定済みならその質問は省く)。このセットアップ質問は mode の「質問しない」制約の適用対象外。
+以下を **1 回の AskUserQuestion(agy では `ask_question`)にまとめて** 質問する(mode が引数で指定済みならその質問は省き、質問すべき項目が 0 件ならセットアップ質問は出さずに進む)。このセットアップ質問は mode の「質問しない」制約の適用対象外。
 
 1. **mode**: `auto` / `normal`(推奨: `normal`)
-2. **チェックポイント**(multiSelect): triage 以外のステップ 2〜12 のうち「完了後に停止して内容を確認したいステップ」を 0 個以上(デフォルト: なし)
-3. **セッションモデル**(推奨セッションモデルでないときだけ表示): `このまま続行` / `中断して /model で切り替え後に再実行`(推奨: 中断して切り替え)。理由は実行形態表 ※4
+2. **セッションモデル**(推奨セッションモデルでないときだけ表示): `このまま続行` / `中断して /model で切り替え後に再実行`(推奨: 中断して切り替え)。理由は実行形態表 ※4
 
-スキップするステップは tier から決まるため、個別に質問しない。特定ステップを飛ばしたい場合は tier 引数で調整する(例: research を飛ばすなら `S`)。
+スキップするステップは tier から決まり、チェックポイント停止も設けない(特定ステップを飛ばしたい場合は tier 引数で調整する。例: research を飛ばすなら `S`)。
 
 ### セッションモデルの確認
 
 セットアップ質問を出す前に、自身が動いているモデルを確認する(システムプロンプトや設定変更通知のモデル名で判定)。
 
 - **Claude Code 環境**:
-  - **Opus 5.5 以上**: 何もしない(質問 3 は出さない)
-  - **Fable**: 質問 3 を含める。理由は Fable 枠の消費(※4)
-  - **Opus 5 以前 / Sonnet / Haiku**: 質問 3 を含める。理由は dev 本体の判断精度(DoD 判定・config 学習)
+  - **Opus 5.5 以上**: 何もしない(質問 2 は出さない)
+  - **Fable**: 質問 2 を含める。理由は Fable 枠の消費(※4)
+  - **Opus 5 以前 / Sonnet / Haiku**: 質問 2 を含める。理由は dev 本体の判断精度(DoD 判定・config 学習)
   - 「中断」が選ばれたら dev-state.json を書かずに終了し、`/model` で Opus 5.5 以上を選んで `/dev <同じ引数>` を再実行するよう案内する
 - **Antigravity (`agy`) 環境**:
-  - **Gemini 4 Hydrogen(`gemini-4-hydrogen-*`)**: 何もしない(質問 3 は出さない)
-  - **Neon / Carbon / Orchestrator(および Claude Opus・Sonnet 等)**: 質問 3 を含める。理由は共通クォータ枠の大量消費(※4)
-  - **Gemini 3.8 Flash 等の旧・軽量モデル**: 質問 3 を含める。理由は dev 本体の判断精度(DoD 判定・config 学習)
+  - **Gemini 4 Hydrogen(`gemini-4-hydrogen-*`)**: 何もしない(質問 2 は出さない)
+  - **Neon / Carbon / Orchestrator(および Claude Opus・Sonnet 等)**: 質問 2 を含める。理由は共通クォータ枠の大量消費(※4)
+  - **Gemini 3.8 Flash 等の旧・軽量モデル**: 質問 2 を含める。理由は dev 本体の判断精度(DoD 判定・config 学習)
   - 「中断」が選ばれたら dev-state.json を書かずに終了し、`/model` で `Gemini 4 Hydrogen (Medium)` 等を選んで `/dev <同じ引数>` を再実行するよう案内する
-- 「続行」なら `session_model` を dev-state.json に記録して進める(**auto でも質問 3 は出す**。セットアップ質問は mode の適用対象外)
+- 「続行」なら `session_model` を dev-state.json に記録して進める(**auto でも質問 2 は出す**。セットアップ質問は mode の適用対象外)
 - `fixed:` / `full` 指定時も同じ(各ステップが上位モデルで動くことと、dev 本体が上位モデルで動くことは別の消費)
 
 セットアップ質問の直後に「実行環境の準備」(前述)を行い、`agents_ready` を dev-state.json に記録する。
@@ -167,7 +166,7 @@ GitHub issue ( $ARGUMENTS ) に対して、計画から PR テキスト作成・
 2. 指定が無ければ、セットアップ直後に `triage-initial` を実行して仮 tier を得る(S の見極めが目的。迷えば M になる)
 3. research 完了後に `triage-confirm` で確定する。**以降のステップの model / effort・スキップはこの結果で決める**
 4. plan 完了後に `triage-promote` を実行し、昇格があれば以降に反映する(降格はしない)
-5. tier が確定・変化するたびに dev-state.json の `tier` / `tier_source` を更新し、`normal` モードでは確定時に 1 回だけ「tier と各ステップの model / effort(実行形態表の該当列)」を提示して続行可否を確認する(`auto` は提示のみで続行)。triage が `source: default`(Gemini Decisions API も fallback も失敗)を返した場合は mode に関わらず確認する
+5. tier が確定・変化するたびに dev-state.json の `tier` / `tier_source` を更新し、確定時に「tier と各ステップの model / effort(実行形態表の該当列)」を提示してそのまま続行する(確認のために停止しない)
 
 ## 状態の永続化(dev-state.json)
 
@@ -181,7 +180,6 @@ GitHub issue ( $ARGUMENTS ) に対して、計画から PR テキスト作成・
   "tier": "M",
   "tier_source": "gemini-decision",
   "fixed": null,
-  "checkpoints": ["plan", "review"],
   "skips": ["quiz"],
   "runtime": "claude-code",
   "agents_ready": true,
@@ -212,8 +210,8 @@ GitHub issue ( $ARGUMENTS ) に対して、計画から PR テキスト作成・
 ステップごとに html を別タブで開くと、ループの再生成も含めてタブが増え続ける。代わりに本スキルの `assets/viewer.html`(左に成果物一覧、右に iframe)を **issue ごとに 1 タブだけ** 開き、以降はそのタブを使い回す。
 
 - **URL**: `file://<本スキルの assets/viewer.html の絶対パス>?dir=file://<成果物ディレクトリの絶対パス>/#<page>`(`dir` は末尾 `/` 付き。viewer.html は成果物ディレクトリにコピーしない)
-- **開くタイミング**: dev-state.json を書き出した直後(セットアップ完了時)に `/open <URL>#dashboard`(Skill ツールが無い agy 環境では `<本スキルのディレクトリ>/../open/SKILL.md` の手順)で 1 回開く。以降は各ステップ完了後に `#<page>` 付きで同様に呼ぶだけでよい(implement は開始時にも `#implement` で切り替える)。`/open` は同 URL のタブがあればリロード、ハッシュ違いならページ内遷移にするので(open スキルの「開き方」)、タブは増えない
-- **ビューアの挙動**: 先頭の `dashboard` は dev-state.json を描画したページ(進捗バー・ステップ表・ループ・DoD)、`implement` は `diff.patch` を描画した差分ビュー(ファイル一覧・unified/split 切替・シンタックスハイライト・Viewed チェック付き diff)。3 秒ごとに `dev-state.json` と各成果物を fetch し、未生成はグレー、更新ありは黄、進行中ステップ(`steps` が completed / skipped 以外)は紫のハイライト＋上部バーの実行中ピル＋タブタイトル `▶ <step>`、**ユーザーの回答待ち(`waiting` が非 null)はオレンジで表示し、タブタイトルに ⏸ を付け、全ページ共通の上部バーとダッシュボード先頭に待ちの内容(種別・ステップ・経過時間・要約)を出す**(実行中と見分けるため)。表示中ページが更新されるとスクロール位置を保ってリロードする。open スキルの config に `--allow-file-access-from-files` が必要(open スキルが自動で追記する)
+- **開くタイミング**: dev-state.json を書き出した直後(セットアップ完了時)に `/open <URL>#dashboard`(Skill ツールが無い agy 環境では `<本スキルのディレクトリ>/../open/SKILL.md` の手順)で 1 回開く。以降は各ステップ完了後、および **質問リレーでユーザーに質問する直前** に `#<page>` 付きで同様に呼ぶ(implement は開始時にも `#implement` で切り替える)。`/open` は同 URL のタブがあればリロード、ハッシュ違いならページ内遷移にするので(open スキルの「開き方」)、タブは増えない
+- **ビューアの挙動**: 先頭の `dashboard` は dev-state.json を描画したページ(進捗バー・ステップ表・ループ・DoD)、`implement` は `diff.patch` を描画した差分ビュー(ファイル一覧・unified/split 切替・シンタックスハイライト・Viewed チェック付き diff)。3 秒ごとに `dev-state.json` と各成果物を fetch し、未生成はグレー、更新ありは黄、進行中ステップ(`steps` が completed / skipped 以外)は紫のハイライト＋上部バーの実行中ピル＋タブタイトル `▶ <step>`、**ユーザーの回答待ち(`waiting` が非 null)はオレンジで表示し、タブタイトルに ⏸ を付け、全ページ共通の上部バーとダッシュボード先頭に待ちの内容(種別・ステップ・経過時間・要約・判断材料ページへのリンク)を出す**(実行中と見分けるため。`kind: "question"` で判断材料ページが生成済みかつ `dashboard` を開いたままなら自動で該当ページへ切り替える)。表示中ページが更新されるとスクロール位置を保ってリロードする。open スキルの config に `--allow-file-access-from-files` が必要(open スキルが自動で追記する)
 - `/open` が `"browser": "default"` の場合も同じ URL を開くが、既定ブラウザでは `file://` の fetch が効かないため一覧がグレーのままになる。その場合は従来どおり個別 html を `/open` で開く(dev-state.json に `viewer: false` を記録)
 
 | ステップ | page | 備考 |
@@ -258,21 +256,20 @@ TaskCreate 系ツールがある環境(Claude Code)では、tier 確定後(tier 
 1. **スキップ判定**: 実行形態表で skip(自動スキップ条件を含む)なら呼び出しを行わず、dev-state.json の `skips` に記録して次へ
 2. **前提成果物の確認**: 表の「前提成果物」が存在するか確認する。存在しない場合(スキップや前回実行の欠如による):
    - サブスキル側に fallback があればそれに委ねる
-   - fallback が無い場合 — `auto`: 警告を dev-state.json に記録し、続行可能なら続行、不可能ならそのステップもスキップ扱いにする。`normal`: ユーザーに続行可否を確認する
-3. **実行**: 実行形態表に従って起動する(Claude Code は Agent ツール `subagent_type: dev-<model>-<effort>`、agy は `agy -p --model <full-id>` 子プロセス。後述「ステップの依頼形式」)。`implement` は起動直前(`steps.implement` を `in_progress` に更新した直後)にも `/open <ビューア URL>#implement` を呼んで `implement` タブに切り替える。normal で `status: needs-input` が返ったら「質問リレー」で回答を戻して再開する
+   - fallback が無い場合: 警告を dev-state.json に記録し、続行可能なら続行、不可能ならそのステップもスキップ扱いにする
+3. **実行**: 実行形態表に従って起動する(Claude Code は Agent ツール `subagent_type: dev-<model>-<effort>`、agy は `agy -p --model <full-id>` 子プロセス。後述「ステップの依頼形式」)。`implement` は起動直前(`steps.implement` を `in_progress` に更新した直後)にも `/open <ビューア URL>#implement` を呼んで `implement` タブに切り替える。normal の `research` / `plan` で `status: needs-input` が返ったら「質問リレー」で回答を戻して再開する
 4. **ビューアの切り替え**: 個別の `.html` は開かない。ステップ完了後に `/open <ビューア URL>#<page>`(Claude Code は Skill ツール、agy は `../open/SKILL.md` の手順)を呼び、「成果物ビューア」の該当ページに切り替える(page はステップ → page 表のとおり。ループでの再生成・更新時も同様。ビューアは変更を自動検知して表示中ページをリロードするので、切り替え以外の操作は不要)
-5. **チェックポイント判定**: 指定されていれば停止する(「チェックポイント停止の挙動」参照)
 
 ### mode の挙動
 
 | mode | 挙動 |
 | --- | --- |
-| `auto` | パイプライン中はユーザーに質問しない。plan の方針選択・曖昧な要件・config 追記もすべて推奨案で自動決定し、**置いた仮定は各成果物に明記させる** |
-| `normal` | plan の方針選択・config 追記の承認・tier 確定時の確認のみ質問する。それ以外は中断せず進める |
+| `auto` | パイプライン中は一切ユーザーに質問せず一気通貫で進める。research / plan / implement / test のすべてを `auto` で実行し、**置いた仮定は各成果物に明記させる** |
+| `normal` | **research 中の質問(判断材料 HTML 表示後)と plan の設計判断のみ**ユーザーに質問する。それ以外(tier 確定・implement・test・config 追記)は中断せず自動進行する |
 
-- mode はサブスキルの呼び出し引数として明示的に渡す(例: `/plan 123 normal`)。normal でも auto に落とさない
-- subagent / 非対話子プロセスには対話質問ツールが無い。normal での質問は「質問リレー」で dev が代行する。並列グループ(A / B)のうち質問が発生しうるのは test だけで、それもリレーで扱える
-- チェックポイント停止・ループ上限到達時の報告は mode に関わらず必ず行う
+- `research` / `plan` には dev の mode をそのまま渡す(例: `/plan 123 normal`)。`implement` / `test` は `normal` でも質問せず自動進行させるため常に `auto` で呼び出す
+- subagent / 非対話子プロセスには対話質問ツールが無い。normal での質問(`research` / `plan`)は「質問リレー」で dev が代行する
+- ループ上限到達・DoD 未充足かつループ上限到達時の報告は mode に関わらず必ず行う
 
 ### ステップの依頼形式(Claude Code Agent / agy 子プロセス)
 
@@ -285,12 +282,12 @@ TaskCreate 系ツールがある環境(Claude Code)では、tier 確定後(tier 
 
 どちらの環境でも、プロンプトに以下を含める:
 
-- 対象スキルの実行指示(呼び出し引数はステップ定義表のとおり。mode を取るスキルには dev の mode をそのまま渡す):
+- 対象スキルの実行指示(呼び出し引数はステップ定義表のとおり。`research` / `plan` には dev の mode をそのまま渡し、`implement` / `test` には常に `auto` を渡す):
   - Claude Code: Skill ツールで対象スキルを実行すること(例: `Skill ツールで review-plan を args「123」で実行してください`)
   - agy: `<本スキルのディレクトリ>/../<対象スキル>/SKILL.md` を読んで `$ARGUMENTS` を `<呼び出し引数>` として実行すること(サブスキル内部から別スキルを呼ぶ場合も同様に隣ディレクトリの `SKILL.md` を読むこと。成果物をブラウザで開く操作は呼び出し元の dev が行うため行わないこと)
 - リポジトリルートと成果物ディレクトリ(`tmp/issues/<issue番号>/`)の**絶対パス**
-- mode が `auto` のとき: 「ユーザーへの質問はできない。判断に迷う場合は保守的に倒し、その旨を成果物に明記する」という制約
-- mode が `normal` のとき: 「AskUserQuestion / ask_question は使えない。質問が必要になったら `tmp/issues/<issue番号>/questions.json` に書き、最終メッセージを `status: needs-input` として一旦終了せよ。回答は再開時のメッセージで渡す」という質問リレーの指示(フォーマットは後述)
+- サブスキルに `auto` を渡すとき(dev が `auto` の全ステップ、および `implement` / `test`): 「ユーザーへの質問はできない。判断に迷う場合は保守的に倒し、その旨を成果物に明記する」という制約
+- サブスキルに `normal` を渡すとき(`research` / `plan`): 「AskUserQuestion / ask_question は使えない。質問が必要になったら、**先にコードベース調査と判断材料(背景・関連コード根拠・選択肢ごとの Pros / Cons・推奨案)を成果物 HTML(`research` なら `research.md` と `research.html`、`plan` で `research.html` が無い場合は `plan.md` と `plan.html`)に書き出してから** `tmp/issues/<issue番号>/questions.json` に書き、最終メッセージを `status: needs-input` として一旦終了せよ。**HTML 未生成のまま質問してはならない**。回答は再開時のメッセージで渡す」という質問リレーの指示(フォーマットは後述)
 - 「検索は Grep ツールまたは `git grep` / `rg` を使い、Bash の `grep -r` / `find <dir>` は使わない(gitignore された `.secret.local` 等の deny ルール対象ファイルを走査して承認待ちになる)」という制約
 - 最終メッセージの 1 行目は `status: done` または `status: needs-input`。続けて返すサマリの形式:
   - triage: tier / source / 決め手(3 行)
@@ -305,17 +302,26 @@ TaskCreate 系ツールがある環境(Claude Code)では、tier 確定後(tier 
 
 ### 質問リレー(normal モードの subagent / 子プロセスからの質問)
 
-1. `status: needs-input` が返ったら `tmp/issues/<issue番号>/questions.json` を読み、dev-state.json の `waiting`(後述)を書いてから、ユーザーに提示する:
-   - Claude Code: その内容を**そのまま** AskUserQuestion で提示する(質問文・選択肢・multiSelect を変えない。自由入力も受け付ける)
+**原則**: ビューアが `dashboard` のまま・判断材料の HTML が表示されていない状態でユーザーに質問してはならない。
+
+1. `status: needs-input` が返ったら、ユーザーに質問する前に **判断材料 HTML の存在確認とビューア切り替え** を行う:
+   - 対象ステップに応じた表示ページを決める:
+     - `research` → `research`(`research.html` 必須)
+     - `plan` → `plan.html` があれば `plan`、無ければ `research.html` があれば `research`
+   - **HTML 未生成ガード**: `research` で `tmp/issues/<issue番号>/research.html` が存在しない(または空)場合、あるいは `plan` で `plan.html` も `research.html` も存在しない場合は、**ユーザーに質問しない**。そのまま同じセッションを再開し「判断材料の HTML(`research.html` 等)が未生成のためユーザーに質問できない。先にコードベース調査と各論点の背景・選択肢・Pros / Cons・推奨案を md / html に書き出してから、再度 `questions.json` と `status: needs-input` を返せ」と差し戻す
+   - `tmp/issues/<issue番号>/questions.json` を読み、dev-state.json の `waiting`(後述。`page` に上記の表示ページ名を含める)を書き込む
+   - **質問を提示する直前に**、`/open <ビューア URL>#<page>`(Claude Code は Skill ツール、agy は `../open/SKILL.md` の手順。`viewer: false` の場合は該当 `.html` ファイルを直接 `/open`)を呼び、**ビューアで判断材料の HTML を表示した状態にする**
+2. ビューアに HTML を表示した上で、ユーザーに質問を提示する:
+   - Claude Code: `questions.json` の内容を**そのまま** AskUserQuestion で提示する(質問文・選択肢・multiSelect を変えない。自由入力も受け付ける)
    - agy: `ask_question` ツールのスキーマ(`question`、`is_multi_select: multiSelect`、文字列配列 `options`: `description` があれば `"<label> — <description>"`、無ければ `"<label>"`)に変換して提示する(質問文や選択肢の意味は変えない)
-2. 回答を questions.json の `answers` に書き込み、文脈を保持したまま同じセッションを再開する:
+3. 回答を `questions.json` の `answers` に書き込み、dev-state.json の `waiting` を `null` に戻してから、文脈を保持したまま同じセッションを再開する:
    - Claude Code: SendMessage で同じ subagent(`agents` に記録した `agentId`)に「questions.json に回答を書いた。続きから進めよ」と送る
    - agy: `agents` に記録した `conversation_id` を `--conversation` に渡して再開する:
      ```bash
      agy -p --mode auto --output-format json --model <full-id> --conversation "<conversation_id>" --dangerously-skip-permissions "tmp/issues/<issue番号>/questions.json に回答を書いた。続きから進めよ" </dev/null
      ```
-3. `status: done` が返るまで 1〜2 を繰り返す(research は 1 テーマずつ質問するので複数回になりうる)
-4. 再開できない(subagent や会話履歴が失われた等)場合は、questions.json の回答を含めて同じステップを新規起動する(サブスキルは既存成果物と回答を読んで再開する)
+4. `status: done` が返るまで 1〜3 を繰り返す(research は 1 テーマずつ質問するので複数回になりうる。毎回最新の判断材料が反映された HTML をビューアで表示してから質問する)
+5. 再開できない(subagent や会話履歴が失われた等)場合は、questions.json の回答を含めて同じステップを新規起動する(サブスキルは既存成果物と回答を読んで再開する)
 
 questions.json のフォーマット(AskUserQuestion と同じ構造):
 
@@ -331,34 +337,29 @@ questions.json のフォーマット(AskUserQuestion と同じ構造):
 }
 ```
 
-`answers` は `{ "<question>": "<回答(自由入力含む)>" }` の形で dev が書く。チェックポイント停止・tier 確定時の確認は dev 自身の質問なのでリレーの対象外。
+`answers` は `{ "<question>": "<回答(自由入力含む)>" }` の形で dev が書く。ループ上限到達の報告や既存 dev-state.json からの再開確認は dev 自身の対話なのでリレーの対象外。
 
 ### 入力待ちの記録(dev-state.json の `waiting`)
 
 ユーザーの回答を待って停止する箇所では、質問を出す**直前**に dev-state.json の `waiting` を書き、回答を受けて再開した直後に `null` に戻す。ビューアはこれで「実行中」と「回答待ち」を区別する(ビューア上は紫からオレンジ+⏸ に変わり、ターミナルに戻って回答すべきことが分かる)。
 
 ```json
-"waiting": { "kind": "question", "step": "plan", "since": "2026-10-08T10:05:00+09:00", "summary": "実装方式の選択(質問 1 件)" }
+"waiting": { "kind": "question", "step": "research", "page": "research", "since": "2026-10-08T10:05:00+09:00", "summary": "AC 確定・設計方針の確認(質問 1 件)" }
 ```
 
 | kind | 発生箇所 |
 |---|---|
-| `question` | 質問リレー(subagent / 子プロセスからの `needs-input`) |
-| `checkpoint` | チェックポイント停止 |
-| `tier-confirm` | tier 確定時の確認(normal / `source: default`) |
-| `prerequisite` | 前提成果物欠如時の続行確認(normal) |
-| `config-approval` | config 追記の承認(normal) |
+| `question` | 質問リレー(`research` / `plan` からの `needs-input`) |
 | `loop-limit` | ループ上限到達・DoD 未充足で判断を仰ぐ報告 |
 | `resume` | 既存 dev-state.json からの再開提案 |
 
-- `step` は待ちの原因になったステップ(dev 自身の質問なら直前に完了した・または次に実行するステップ)。`since` は ISO 8601。`summary` は 1 行(質問リレーなら questions.json の先頭 `header` と質問数)
+- `step` は待ちの原因になったステップ(dev 自身の質問なら直前に完了した・または次に実行するステップ)。`page` は質問リレー時に判断材料を表示するビューアのページ名(`research` / `plan` 等。省略時はビューアが `step` から推定)。`since` は ISO 8601。`summary` は 1 行(質問リレーなら questions.json の先頭 `header` と質問数)
 - セットアップ質問は dev-state.json 書き出し前なので対象外。その他の環境での inline 実行でサブスキルが直接質問する場合も、dev が把握できる範囲(ステップ開始前・完了後の自分の質問)で同様に書く
 
 ### 並列グループの実行
 
-- **グループ A(create-pr-text ∥ test)**: 2 つの subagent(agy では 2 つの `run_command`)を**同一ターンで並列起動**する。両方の完了(test は `status: done`)を確認してから review へ進む
+- **グループ A(create-pr-text ∥ test)**: 2 つの subagent(agy では 2 つの `run_command`)を**同一ターンで並列起動**する。両方の完了を確認してから review へ進む(`test` は `auto` 実行のため質問リレーは発生しない)
 - **グループ B(quiz ∥ notify-discord)**: 同様に同一ターンで並列起動し、両方の完了を確認してから `/dev` を終了する
-- グループ内のステップに**チェックポイントが指定されている場合、そのグループは表の順の直列実行に落とす**
 - グループ内の片方がスキップされた場合、残りを単独で通常実行する
 
 ### notify-discord への引数
@@ -381,7 +382,7 @@ test 失敗ループは **内側(implement 単独リトライ)と外側(plan 巻
 - **外側を 1 回に絞る理由**: 内側と外側は目的が違う。内側は**実装の欠陥**を直し、ラウンドごとに失敗項目が変わるなら情報が増えている。外側は**計画の欠陥**を直すもので、1 度書き直してもなお失敗するなら「必要な情報がパイプラインに入っていない」(AC が曖昧 / research が足りない / 暗黙の前提が違う)という証拠であり、同じ入力で同じエージェントがもう一度書き直しても出てこない。**そこが人に渡すべき点**。外側 1 周あたり plan の Fable / Neon を払うことも考えると、2 周目の期待値は低い
 - 各ループは**独立にカウント**し、dev-state.json の `loops` に記録する
 - **S で上限に達した場合は tier 判定の誤りとみなし、tier を M に昇格して(`tier_source: "loop-promote"`)残りのステップを M として続行する**(research は飛ばしたまま。review-plan と quiz は以降有効になる)。M 以上で上限に達しても解消しない場合はループを終了し、状況をユーザーに報告して判断を仰ぐ(**auto でもここは停止する**)
-- **内側リトライでの implement 再実行は `/implement <issue> <mode> fix` で起動し、失敗した checklist 項目と `/test` の失敗内容をプロンプトに渡す**(何を直すべきか分かる状態で起動する)。計画自体の変更はさせない
+- **内側リトライでの implement 再実行は `/implement <issue> auto fix` で起動し、失敗した checklist 項目と `/test` の失敗内容をプロンプトに渡す**(何を直すべきか分かる状態で起動する)。計画自体の変更はさせない
 - **implement が `status: needs-replan` を返したら、内側カウントに関わらず即座に外側へエスカレーションする**(「計画を直さないと実装では直せない」という implement 側からの申告)。返ってきた「plan の何を直す必要があるか」を `/plan` の再実行プロンプトに渡す
 - review 差し戻しループの implement も同様に `fix` で起動し、must 指摘をプロンプトに渡す
 - 再計画・修正時は `tmp/issues/<issue番号>/` の既存成果物を新規作成し直すのではなく、失敗・指摘内容を反映して**更新**する
@@ -396,16 +397,6 @@ review ループを抜けたら、グループ B に進む前に plan.md の「�
 - 判定結果を dev-state.json に記録する
 - **未充足項目がある場合**: 対応するループに戻る。checklist 由来の未充足は **まず test の内側ループ**(implement 単独リトライ)に戻し、内側が上限到達済みなら外側へ。review 由来は review ループへ。該当ループが上限到達済みならユーザーに報告して判断を仰ぐ
 - 全項目充足でグループ B へ進む
-
-## チェックポイント停止の挙動
-
-指定されたステップの完了後、進行を一時停止し、直前ステップの成果物パスと次に実行されるステップを提示した上で AskUserQuestion(agy では `ask_question`)で選択してもらう:
-
-- **続行**: 次のステップに進む
-- **中断**: `/dev` を終了する(残タスクは削除し、dev-state.json に記録)
-- **前のステップを再実行**: 直前のステップを更新モードでやり直す(再実行後、同じチェックポイントで再度停止する)
-
-ユーザーが回答するまで次のステップに進まない。
 
 ## config への学習機構(手戻りを防御に変換する)
 
@@ -425,7 +416,7 @@ review ループを抜けたら、グループ B に進む前に plan.md の「�
 
 逆に、以下は追記しない: その issue 限りの個別事情 / コード grep で素直に辿れる直接依存 / 既に同等の内容が `attentions` に存在する。
 
-### フォーマットと mode ごとの挙動
+### フォーマットと追記の挙動
 
 `attentions` には自然言語 1 行(または短い段落)で記述する。例:
 
@@ -433,12 +424,11 @@ review ループを抜けたら、グループ B に進む前に plan.md の「�
 "Firestore `orders/{orderId}` への書き込みは functions/src/triggers/onOrderWrite.ts を発火し、Discord 通知文面の更新も必要"
 ```
 
-- `auto`: ユーザー確認なしで両 config に自動追記
-- `normal`: 追記候補の内容と追記先を提示し、承認されれば追記
+- `mode` に関わらず、追記基準に該当すればユーザー確認なしで両 config に自動追記し、追記内容を報告する
 
 ## 注意事項
 
-- mode に応じた質問頻度を守る。セットアップ質問(セッションモデルの確認を含む)・tier 確定時の確認(normal)・チェックポイント停止・ループ上限到達時の報告・DoD 未充足かつループ上限到達時の報告は mode の適用対象外(必ず行う)
+- mode に応じた質問頻度を守る。セットアップ質問(セッションモデルの確認を含む)・ループ上限到達時の報告・DoD 未充足かつループ上限到達時の報告は mode の適用対象外(必ず行う)
 - 成果物 html を増やす場合は `assets/viewer.html` の `PAGES` と「成果物ビューア」の表に 1 行ずつ足す
 - ステップの増減・並列グループ・実行形態の変更はステップ定義表と実行形態表の修正だけで完結させる。**サブスキルの SKILL.md に model / effort を書かない**(frontmatter の model 上書きは静的で、そのターンの残り全体に残るため fixed と両立しない)。Claude Code では `assets/agents/dev-{opus,fable}-*.md` の 10 定義、agy では `agy -p --model <full-id>` が model と effort の器になり、値の割り当ては実行形態表が持つ。**粗いエイリアス起動(Claude Code の `model: opus`、agy の `invoke_subagent` `pro` / `flash`)はどこにも書かない**
 - サブスキル間の成果物規約(必須セクション・フォーマット)は各サブスキルの SKILL.md が定義する。dev は **成果物パスの受け渡し・実行順序・実行形態(model)・HTML 成果物のオープン・ループ・状態管理** にのみ責務を持つ

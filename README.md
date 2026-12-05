@@ -69,11 +69,10 @@ GitHub Issue 駆動開発を中心とした Claude Code スキル集です。
 
 | mode | 挙動 |
 | --- | --- |
-| `auto` | 一切質問せず推奨案で最後まで進める |
-| `normal` | plan の方針選択と config 追記の承認のみ質問 |
+| `auto` | 一切質問せず推奨案で一気通貫で進める |
+| `normal` | `research` 中の質問（判断材料 HTML 表示後）と `plan` の設計判断のみ質問し、それ以降は自動進行 |
 
-- **開始時に「どのステップ完了後に停止してユーザーがレビューするか」を選択できます**（mode に関わらず適用。`implement` 完了後だけ止めて確認、などが可能）
-- **スキップするステップは難易度 tier から自動で決まります**（個別選択は廃止）。tier は省略時に `/triage` が判定（セットアップ直後に仮判定 → research 後に確定 → plan 後に昇格のみ）し、引数で固定もできます
+- **スキップするステップは難易度 tier から自動で決まります**（個別選択・チェックポイント停止はなし）。tier は省略時に `/triage` が判定（セットアップ直後に仮判定 → research 後に確定 → plan 後に昇格のみ）し、引数で固定もできます
 
 | tier | 内容 | 主な違い |
 | --- | --- | --- |
@@ -86,7 +85,7 @@ GitHub Issue 駆動開発を中心とした Claude Code スキル集です。
   - **Claude Code**: 判断が後段にカスケードするステップ（research 本体・plan・コードレビュアー・XL の review-plan / implement）だけ **Fable**、それ以外（M/L の implement・test・作業系・dev 本体セッション）は **Opus 5.5** に落として Fable 枠の消費を抑えます
   - **Antigravity (`agy`)**: 共通 Gemini クォータ枠の中で、上流判断・監査・XL 実装（plan・L/XL の research と review-plan・review の agy レビュアー・XL の implement は `gemini-pro-orchestrator-neon`）に **Neon**、主力実装・検証・dev 本体セッションに **Hydrogen**（M/L の implement は `xhigh`）を割り当てる 2 軸構成で運用します
 - **フル ID と effort の固定**: 粗いエイリアス（Claude Code の `model: opus`、agy の `invoke_subagent` `pro`/`flash`）は使いません。Claude Code では `skills/dev/assets/agents/dev-{opus,fable}-{low,medium,high,xhigh,max}.md` を `~/.claude/agents/` に自動配置して `subagent_type` で起動し、agy では `agy -p --model gemini-4-<model>-<effort>` でフル ID を直接指定します。セッションの `/model` はオーケストレーション（dev 本体）にのみ影響します（Claude Code は Opus 5.5 以上、agy は Hydrogen Medium を推奨）
-- **normal モードの質問**: subagent は直接ユーザーに質問できないため、サブスキルは質問を `questions.json` に書いて一旦停止し、`/dev` が AskUserQuestion で代行して回答を戻し、同じ subagent を文脈を保ったまま再開します（質問リレー）
+- **normal モードの質問**: subagent は直接ユーザーに質問できないため、サブスキルは先に判断材料（背景・選択肢・Pros / Cons 等）を HTML に書き出した上で質問を `questions.json` に書いて一旦停止し、`/dev` がビューアにその HTML を表示してから AskUserQuestion で代行し、回答を戻して同じ subagent を文脈を保ったまま再開します（質問リレー）
 - **作業開始前に `issue-<issue番号>` ブランチに切り替えます**（無ければベースブランチから自動作成。未コミットの変更がある場合は中断してユーザーに対処を促します）
 - `/review-plan` で**修正必須**が出た場合は `/plan` → `/review-plan` のサブループを最大 3 回まで回します
 - `/test` でチェックリスト失敗時は `/plan` から再計画するループを最大 3 回まで回します（S は 1 回）

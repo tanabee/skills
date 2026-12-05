@@ -18,10 +18,10 @@ allowed-tools: Bash, Read, Glob, Grep, Write, Edit
 
 プロジェクト(git root)の `.agents/skills-config/review-plan/config.json` を読み込み、`attentions` 配列に記載されたプロジェクト固有の注意点を把握する。ファイルが無ければ注意点なしとして続行する。レビュー時にこれらの注意点が plan に反映されているか照合する。
 
-### 2. plan / checklist / research の読み込み
+### 2. plan / checklist / research / design の読み込み
 
 `tmp/issues/<issue番号>/plan.md` と `checklist.html` を読み込む(md が無ければ `plan.html`。以降も同様)。plan が存在しない場合は呼び出し元にエラーを報告して終了。
-`tmp/issues/<issue番号>/research.md` も読み込む(受け入れ条件・未確認の仮定・盲点候補の照合に使う。無ければ plan の「受け入れ条件カバレッジ」セクションから AC を取得)。
+`tmp/issues/<issue番号>/research.md` も読み込む(受け入れ条件・未確認の仮定・盲点候補の照合に使う。無ければ plan の「受け入れ条件カバレッジ」セクションから AC を取得)。`tmp/issues/<issue番号>/design.md` が存在する場合はそれも読み込む(確定した UX/UI 仕様・状態遷移・UI 撮影対象の照合に使う)。
 
 plan から以下を抽出する:
 - **副作用 identifier セクション** に列挙された identifier
@@ -43,6 +43,7 @@ plan から以下を抽出する:
 - AC に紐づかない項目が「補助項目」として明示されているか
 - 各項目の操作手順・期待結果が検証可能な粒度か(「正しく動く」のような曖昧な期待になっていないか)
 - 副作用 identifier の波及先確認(trigger 起動・通知送信など)が項目に含まれているか
+- `design.md` がある場合、確定した UX/UI 仕様の全状態(`empty` / `loading` / `error` / `success` 等)と「UI 撮影対象の候補」がタスク・チェックリスト・UI 撮影台本に漏れなく反映されているか
 
 カバーされていない AC や、明らかに検証不能なマッピング・項目は **修正必須** として扱う。
 

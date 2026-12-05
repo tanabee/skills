@@ -8,10 +8,11 @@ GitHub Issue 駆動開発を中心とした Claude Code スキル集です。
 
 | スキル | コマンド | 説明 |
 |-------|---------|------|
-| dev | `/dev <issue> [auto\|normal] [S\|M\|L\|XL\|fixed:<model>[/<effort>]\|full]` | triage → research → plan → review-plan → capture (before) → implement → create-pr-text → test → review → quiz → notify-discord を一気通貫で実行。難易度 tier に応じてステップのモデル・スキップを切り替える |
+| dev | `/dev <issue> [auto\|normal] [S\|M\|L\|XL\|fixed:<model>[/<effort>]\|full]` | triage → research → design（UI 変更時）→ plan → review-plan → capture (before) → implement → create-pr-text → test → review → quiz → notify-discord を一気通貫で実行。難易度 tier に応じてステップのモデル・スキップを切り替える |
 | triage | `/triage <issue> <initial\|confirm\|promote>` | issue の難易度 tier（S / M / L / XL）を判定。判定は Gemini Decisions API（`gemini-decision-1`）、不通時は実行中の LLM が同じ基準で代行。`/dev` から内部呼び出し |
 | research | `/research <issue> [mode] [tier]` | 受け入れ条件・影響範囲・実装方法の候補を整理する（選択は plan に委ねる） |
-| plan | `/plan <issue> [mode] [lite]` | research の結果をもとに実装方法を選択し、TDD ベースの実装計画と動作確認チェックリストを作成（`lite` は S tier 向けの簡易計画） |
+| design | `/design <issue> [mode]` | ユーザー体験・画面構成の変更を伴う issue に対し、2〜3 案の HTML モックアップ・状態仕様・Pros/Cons を比較して UX/UI デザインを確定する（UI 変更なし・軽微時は自動スキップ） |
+| plan | `/plan <issue> [mode] [lite]` | research（と design）の結果をもとに実装方法を選択し、TDD ベースの実装計画と動作確認チェックリストを作成（`lite` は S tier 向けの簡易計画） |
 | review-plan | `/review-plan <issue>` | plan の影響範囲を独立視点で検証し、修正必須/任意改善として差し戻す |
 | capture | `/capture <issue> [before\|after]` | チェックリストの「UI 撮影台本」に沿って UI を撮影し、前後比較用の before / after 素材を保存（UI 変更が無い issue では自動スキップ。side 省略時は実装状況から推定） |
 | implement | `/implement <issue>` | plan に基づいてコードを実装 |
@@ -49,6 +50,7 @@ GitHub Issue 駆動開発を中心とした Claude Code スキル集です。
 各 Issue 駆動スキルの成果物は `tmp/issues/<issue番号>/` 配下に出力されます。
 
 - `research.md` / `.html` - 調査結果
+- `design.md` / `.html` - UX / UI デザイン案（モックアップ・状態仕様・確定デザイン。UI 変更時のみ）
 - `plan.md` / `.html` - 実装計画
 - `review-plan.md` / `.html` - 計画レビュー結果
 - `checklist.html` - 動作確認チェックリスト（`/test` が結果を書き込む状態ファイルのため html 単一）
@@ -70,20 +72,20 @@ GitHub Issue 駆動開発を中心とした Claude Code スキル集です。
 | mode | 挙動 |
 | --- | --- |
 | `auto` | 一切質問せず推奨案で一気通貫で進める |
-| `normal` | `research` 中の質問（判断材料 HTML 表示後）と `plan` の設計判断のみ質問し、それ以降は自動進行 |
+| `normal` | `research` 中の質問（判断材料 HTML 表示後）・`design` の UX/UI 判断（UI 変更あり時）・`plan` の設計判断のみ質問し、それ以降は自動進行 |
 
 - **スキップするステップは難易度 tier から自動で決まります**（個別選択・チェックポイント停止はなし）。tier は省略時に `/triage` が判定（セットアップ直後に仮判定 → research 後に確定 → plan 後に昇格のみ）し、引数で固定もできます
 
 | tier | 内容 | 主な違い |
 | --- | --- | --- |
-| `S` | 1〜2 ファイルの定型・局所変更 | research / review-plan / capture / quiz をスキップ。plan は `lite` |
-| `M` | 既存パターンに沿った 1 機能 | 全ステップ。副作用 identifier が無ければ review-plan を自動スキップ |
-| `L` / `XL` | 横断・副作用あり / 設計判断・要件曖昧 | 全ステップ。上流判断ステップを Fable（Claude Code）/ Neon（agy）に引き上げ |
-| `fixed:<model>[/<effort>]` | 判定なし・スキップなし | 全ステップを指定した model / effort で実行。`full` は Claude Code では `fixed:fable/xhigh`、agy では `fixed:neon/xhigh` |
+| `S` | 1〜2 ファイルの定型・局所変更 | research / design / review-plan / capture / quiz をスキップ。plan は `lite` |
+| `M` | 既存パターンに沿った 1 機能 | 全ステップ。UI 変更なし・軽微なら design、副作用 identifier が無ければ review-plan を自動スキップ |
+| `L` / `XL` | 横断・副作用あり / 設計判断・要件曖昧 | 全ステップ（UI 変更なし・軽微なら design は自動スキップ）。上流判断ステップを Fable（Claude Code）/ Neon（agy）に引き上げ |
+| `fixed:<model>[/<effort>]` | 判定なし・スキップなし | 全ステップを指定した model / effort で実行（UI 変更なし・軽微時の design / capture は自動スキップ）。`full` は Claude Code では `fixed:fable/xhigh`、agy では `fixed:neon/xhigh` |
 
 - **モデルの使い分け**: 全ステップを別コンテキスト（Claude Code は subagent、agy は `agy -p` 子プロセス）で実行し、tier × ステップごとにフル ID で model と effort を固定します
-  - **Claude Code**: 判断が後段にカスケードするステップ（research 本体・plan・コードレビュアー・XL の review-plan / implement）だけ **Fable**、それ以外（M/L の implement・test・作業系・dev 本体セッション）は **Opus 5.5** に落として Fable 枠の消費を抑えます
-  - **Antigravity (`agy`)**: 共通 Gemini クォータ枠の中で、上流判断・監査・XL 実装（plan・L/XL の research と review-plan・review の agy レビュアー・XL の implement は `gemini-pro-orchestrator-neon`）に **Neon**、主力実装・検証・dev 本体セッションに **Hydrogen**（M/L の implement は `xhigh`）を割り当てる 2 軸構成で運用します
+  - **Claude Code**: 判断が後段にカスケードするステップ（research 本体・design・plan・コードレビュアー・XL の review-plan / implement）だけ **Fable**、それ以外（M/L の implement・test・作業系・dev 本体セッション）は **Opus 5.5** に落として Fable 枠の消費を抑えます
+  - **Antigravity (`agy`)**: 共通 Gemini クォータ枠の中で、上流判断・監査・XL 実装（design・plan・L/XL の research と review-plan・review の agy レビュアー・XL の implement は `gemini-pro-orchestrator-neon`）に **Neon**、主力実装・検証・dev 本体セッションに **Hydrogen**（M/L の implement は `xhigh`）を割り当てる 2 軸構成で運用します
 - **フル ID と effort の固定**: 粗いエイリアス（Claude Code の `model: opus`、agy の `invoke_subagent` `pro`/`flash`）は使いません。Claude Code では `skills/dev/assets/agents/dev-{opus,fable}-{low,medium,high,xhigh,max}.md` を `~/.claude/agents/` に自動配置して `subagent_type` で起動し、agy では `agy -p --model gemini-4-<model>-<effort>` でフル ID を直接指定します。セッションの `/model` はオーケストレーション（dev 本体）にのみ影響します（Claude Code は Opus 5.5 以上、agy は Hydrogen Medium を推奨）
 - **normal モードの質問**: subagent は直接ユーザーに質問できないため、サブスキルは先に判断材料（背景・選択肢・Pros / Cons 等）を HTML に書き出した上で質問を `questions.json` に書いて一旦停止し、`/dev` がビューアにその HTML を表示してから AskUserQuestion で代行し、回答を戻して同じ subagent を文脈を保ったまま再開します（質問リレー）
 - **作業開始前に `issue-<issue番号>` ブランチに切り替えます**（無ければベースブランチから自動作成。未コミットの変更がある場合は中断してユーザーに対処を促します）

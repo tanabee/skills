@@ -149,6 +149,7 @@
 const PAGES = [
   { key:'dashboard',   label:'dashboard',   file:null,                       step:null },
   { key:'research',    label:'research',    file:'research.html',            step:'research' },
+  { key:'design',      label:'design',      file:'design.html',              step:'design' },
   { key:'plan',        label:'plan',        file:'plan.html',                step:'plan' },
   { key:'checklist',   label:'checklist',   file:'checklist.html',           step:'plan' },
   { key:'review-plan', label:'review-plan', file:'review-plan.html',         step:'review-plan' },
@@ -294,7 +295,7 @@ function show(key) {
   $('cur').textContent = p.file; $('curStep').textContent = stepStatus(p.step) ? `(${p.step}: ${stepStatus(p.step)})` : '';
   render();
 }
-const STEPS = ['triage-initial','research','triage-confirm','plan','triage-promote','review-plan','capture-before','implement','create-pr-text','test','review','quiz','notify-discord'];
+const STEPS = ['triage-initial','research','triage-confirm','design','plan','triage-promote','review-plan','capture-before','implement','create-pr-text','test','review','quiz','notify-discord'];
 const esc = v => String(v ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const issueLink = (ds, text) => ds.issue_url ? `<a class="issue" href="${esc(ds.issue_url)}" target="_blank" rel="noopener">${text}</a>` : text;
 const badge = st => {

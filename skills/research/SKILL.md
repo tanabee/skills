@@ -62,9 +62,9 @@ GitHub issue ( $ARGUMENTS ) に対して、実装に着手する前の技術調�
 step 4(影響範囲)・step 5(リファレンス)・step 6(盲点候補)は互いに独立した調査なので、コードベースが大きい場合は**並列に実行してよい**(小規模なら inline で順に行って構わない):
 
 - **Claude Code 環境(`subagent_type` を取る Agent ツールがある)**: Agent ツールで `subagent_type: dev-<model>-<effort>`(`/dev` が `~/.claude/agents/` に置くフル ID 固定定義。`model` 引数は渡さない)を起動する。値は `M` → `opus/low`、`L` / `XL` → `opus/medium`、`fixed:<model>/<effort>` → その値、省略時 → `opus/low`。定義が無い場合は `general-purpose` + `model` エイリアスで代替せず、inline で順に調査する
-- **Antigravity (`agy`) 環境**: `invoke_subagent` は粗いエイリアスしか持たないため使わず、`run_command` で `agy -p --mode auto --model <full-id> --dangerously-skip-permissions "<依頼プロンプト>" </dev/null` を並列起動する。`<full-id>` は `M` → `gemini-4-hydrogen-low`、`L` / `XL` → `gemini-4-hydrogen-medium`、`fixed:` → その指定フル ID、省略時 → `gemini-4-hydrogen-low`(`agy` CLI が使えない場合は inline で順に調査する)
+- **Antigravity (`agy`) 環境**: `invoke_subagent` は粗いエイリアスしか持たないため使わず、`run_command` で `agy --mode auto --model <full-id> -p "<依頼プロンプト>" </dev/null` を並列起動する。`<full-id>` は `M` → `gemini-4-hydrogen-low`、`L` / `XL` → `gemini-4-hydrogen-medium`、`fixed:` → その指定フル ID、省略時 → `gemini-4-hydrogen-low`(`agy` CLI が使えない場合は inline で順に調査する)
 
-各エージェントには調査対象・観点・返してほしい形式(ファイルパスと根拠)を明示して依頼し、結果を本スキルで統合する。依頼時には「検索は Grep ツールまたは `git grep` / `rg` を使い、Bash の `grep -r` / `find <dir>` は使わない(gitignore された `.secret.local` 等の deny ルール対象ファイルを走査して承認待ちになる)」を制約として含める。
+各エージェントには調査対象・観点・返してほしい形式(ファイルパスと根拠)を明示して依頼し、結果を本スキルで統合する。依頼時には「検索は Grep ツールまたは `git grep` / `rg` を使い、Bash の `grep -r` / `find <dir>` は使わない(gitignore されたファイルや機密ファイルを誤って走査しないため)」を制約として含める。
 
 ### 出力(md + html の 2 種生成)
 

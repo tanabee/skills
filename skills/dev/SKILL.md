@@ -49,7 +49,7 @@ GitHub issue ( $ARGUMENTS ) に対して、計画から PR テキスト作成・
 実行環境ごとに **フル ID で model と effort を固定**し、各ステップを別コンテキストとして起動する(inline で動くのは dev 本体だけ)。
 
 - **Claude Code(`runtime: "claude-code"`、`subagent_type` を取る Agent ツールがある環境)**: 値は `agent:<model>/<effort>` / `skip`。Agent ツールの `subagent_type` に **`dev-<model>-<effort>`** を指定し、**`model` 引数は渡さない**(フロントマターで `opus` = `claude-opus-5-5[1m]`、`fable` = `claude-fable-5-2` に固定。`model: opus` エイリアスは環境により Opus 5 に解決されるため使わない)。セッションは **Opus 5.5 以上**を推奨(※4)
-- **Antigravity(`runtime: "agy"`、`invoke_subagent` / `ask_question` ツールがある環境)**: 値は `cli:<full-id>` / `skip`。`run_command` で **`agy -p --mode auto --output-format json --model <full-id> --dangerously-skip-permissions`** を非対話起動し、フル ID(`gemini-4-{neon,hydrogen,carbon}-{low,medium,high,xhigh}` および `gemini-pro-orchestrator-neon`)で厳密に固定する。`invoke_subagent`・`.agents/agents/*.md`・`run_workflow` の `model` は粗いエイリアス(`pro` / `flash` / `flash_lite` / `inherit`)しか受け付けないため使わない。セッションは **Gemini 4 Hydrogen(`gemini-4-hydrogen-medium` 等)** を推奨(※4)
+- **Antigravity(`runtime: "agy"`、`invoke_subagent` / `ask_question` ツールがある環境)**: 値は `cli:<full-id>` / `skip`。`run_command` で **`agy --mode auto --output-format json --model <full-id> -p "<prompt>"`** を非対話起動し、フル ID(`gemini-4-{neon,hydrogen,carbon}-{low,medium,high,xhigh}` および `gemini-pro-orchestrator-neon`)で厳密に固定する。`invoke_subagent`・`.agents/agents/*.md`・`run_workflow` の `model` は粗いエイリアス(`pro` / `flash` / `flash_lite` / `inherit`)しか受け付けないため使わない。セッションは **Gemini 4 Hydrogen(`gemini-4-hydrogen-medium` 等)** を推奨(※4)
 - **その他の実行環境(Codex CLI・Cursor 等)**: 表を使わず全ステップ inline(後述「Claude Code・agy 以外の実行環境」)
 
 #### Claude Code の実行形態表
@@ -120,7 +120,7 @@ GitHub issue ( $ARGUMENTS ) に対して、計画から PR テキスト作成・
 
 - **Claude Code(`runtime: "claude-code"`)**:
   Agent ツールの `model` 引数はエイリアス(`opus` / `fable` 等)しか受け付けず、`opus` は環境によって Opus 5 に解決される。effort も引数では渡せない。どちらも subagent 定義(`~/.claude/agents/*.md`)の frontmatter でだけ固定できるため、本スキルの `assets/agents/` にある **10 ファイル** `dev-{opus,fable}-{low,medium,high,xhigh,max}.md`(`model` をフル ID で固定 + `effort` 固定)を使う。セットアップ時に次を行う:
-  1. `~/.claude/agents/dev-opus-*.md` / `dev-fable-*.md` の 10 ファイルが存在し、`assets/agents/` と内容が一致するか `diff -q` で確認する。無い・違うものは `assets/agents/` からコピーする(`mkdir -p ~/.claude/agents`)。旧 `dev-effort-*.md` が残っていれば削除する(`model: inherit` のため、エイリアス経由で Opus 5 に落ちうる)。追加・更新は数秒で自動反映される(再起動不要)
+  1. `~/.claude/agents/dev-opus-*.md` / `dev-fable-*.md` の 10 ファイルが存在し、`assets/agents/` と内容が一致するか `diff -q` で確認する。すべて一致していればそのまま進む。不足・差分がある、または旧 `dev-effort-*.md` が残っている場合は、**ユーザーに変更対象を提示して承認を得た上で** `assets/agents/` からのコピー(`mkdir -p ~/.claude/agents`)や旧定義の整理を行う(自動での無断変更はしない。承認されなければ `agents_ready: false` として停止する)。追加・更新は数秒で自動反映される(再起動不要)
   2. ただし `~/.claude/agents/` を今回新規作成した場合(そのスコープで初のエージェント定義)は Claude Code の再起動まで定義が読まれない。その旨をユーザーに伝え、**再起動後の再実行を案内して停止する**
   3. `dev-<model>-<effort>` を Agent ツールが受け付けない場合も同様に**停止して報告する**。`general-purpose` + `model` エイリアスへの fallback は行わない(Opus 5 に落ちる経路を残さないため)。dev-state.json に `agents_ready: false` と理由を記録する
 - **Antigravity(`runtime: "agy"`)**:
@@ -216,7 +216,7 @@ GitHub issue ( $ARGUMENTS ) に対して、計画から PR テキスト作成・
 
 - **URL**: `file://<本スキルの assets/viewer.html の絶対パス>?dir=file://<成果物ディレクトリの絶対パス>/#<page>`(`dir` は末尾 `/` 付き。viewer.html は成果物ディレクトリにコピーしない)
 - **開くタイミング**: dev-state.json を書き出した直後(セットアップ完了時)に `/open <URL>#dashboard`(Skill ツールが無い agy 環境では `<本スキルのディレクトリ>/../open/SKILL.md` の手順)で 1 回開く。以降は各ステップ完了後、および **質問リレーでユーザーに質問する直前** に `#<page>` 付きで同様に呼ぶ(implement は開始時にも `#implement` で切り替える)。`/open` は同 URL のタブがあればリロード、ハッシュ違いならページ内遷移にするので(open スキルの「開き方」)、タブは増えない
-- **ビューアの挙動**: 先頭の `dashboard` は dev-state.json を描画したページ(進捗バー・ステップ表・ループ・DoD)、`implement` は `diff.patch` を描画した差分ビュー(ファイル一覧・unified/split 切替・シンタックスハイライト・Viewed チェック付き diff)。3 秒ごとに `dev-state.json` と各成果物を fetch し、未生成はグレー、更新ありは黄、進行中ステップ(`steps` が completed / skipped 以外)は紫のハイライト＋上部バーの実行中ピル＋タブタイトル `▶ <step>`、**ユーザーの回答待ち(`waiting` が非 null)はオレンジで表示し、タブタイトルに ⏸ を付け、全ページ共通の上部バーとダッシュボード先頭に待ちの内容(種別・ステップ・経過時間・要約・判断材料ページへのリンク)を出す**(実行中と見分けるため。`kind: "question"` で判断材料ページが生成済みかつ `dashboard` を開いたままなら自動で該当ページへ切り替える)。表示中ページが更新されるとスクロール位置を保ってリロードする。open スキルの config に `--allow-file-access-from-files` が必要(open スキルが自動で追記する)
+- **ビューアの挙動**: 先頭の `dashboard` は dev-state.json を描画したページ(進捗バー・ステップ表・ループ・DoD)、`implement` は `diff.patch` を描画した差分ビュー(ファイル一覧・unified/split 切替・シンタックスハイライト・Viewed チェック付き diff)。3 秒ごとに `dev-state.json` と各成果物を fetch し、未生成はグレー、更新ありは黄、進行中ステップ(`steps` が completed / skipped 以外)は紫のハイライト＋上部バーの実行中ピル＋タブタイトル `▶ <step>`、**ユーザーの回答待ち(`waiting` が非 null)はオレンジで表示し、タブタイトルに ⏸ を付け、全ページ共通の上部バーとダッシュボード先頭に待ちの内容(種別・ステップ・経過時間・要約・判断材料ページへのリンク)を出す**(実行中と見分けるため。`kind: "question"` で判断材料ページが生成済みかつ `dashboard` を開いたままなら自動で該当ページへ切り替える)。表示中ページが更新されるとスクロール位置を保ってリロードする。ビューアのブラウザ起動設定は `/open` スキルに従う
 - `/open` が `"browser": "default"` の場合も同じ URL を開くが、既定ブラウザでは `file://` の fetch が効かないため一覧がグレーのままになる。その場合は従来どおり個別 html を `/open` で開く(dev-state.json に `viewer: false` を記録)
 
 | ステップ | page | 備考 |
@@ -282,7 +282,7 @@ TaskCreate 系ツールがある環境(Claude Code)では、tier 確定後(tier 
 - **Claude Code(`runtime: "claude-code"`)**: Agent ツール(`subagent_type: dev-<model>-<effort>`。実行形態表の値。`model` 引数は渡さない)で起動する。起動時に返る `agentId` を dev-state.json の `agents.<step>` に記録する
 - **Antigravity(`runtime: "agy"`)**: 依頼プロンプトを `tmp/issues/<issue番号>/prompt-<step>.txt` に書き出し、`run_command` で以下を実行する(`</dev/null` で stdin 待ちハングを防ぐ):
   ```bash
-  agy -p --mode auto --output-format json --model <full-id> --dangerously-skip-permissions "$(cat <output-dir絶対パス>/prompt-<step>.txt)" </dev/null
+  agy --mode auto --output-format json --model <full-id> -p "$(cat <output-dir絶対パス>/prompt-<step>.txt)" </dev/null
   ```
   完了時に stdout の JSON から `conversation_id` と `response` を取り、`conversation_id` を dev-state.json の `agents.<step>` に記録し、`response` から末尾サマリを読む
 
@@ -294,7 +294,7 @@ TaskCreate 系ツールがある環境(Claude Code)では、tier 確定後(tier 
 - リポジトリルートと成果物ディレクトリ(`tmp/issues/<issue番号>/`)の**絶対パス**
 - サブスキルに `auto` を渡すとき(dev が `auto` の全ステップ、および `implement` / `test`): 「ユーザーへの質問はできない。判断に迷う場合は保守的に倒し、その旨を成果物に明記する」という制約
 - サブスキルに `normal` を渡すとき(`research` / `design` / `plan`): 「AskUserQuestion / ask_question は使えない。質問が必要になったら、**先に判断材料(背景・関連コード根拠・選択肢ごとの Pros / Cons・推奨案、`design` では HTML モックアップ含む)を成果物 HTML(`research` なら `research.md/.html`、`design` なら `design.md/.html`、`plan` で `research.html` が無い場合は `plan.md/.html`)に書き出してから** `tmp/issues/<issue番号>/questions.json` に書き、最終メッセージを `status: needs-input` として一旦終了せよ。**HTML 未生成のまま質問してはならない**。回答は再開時のメッセージで渡す」という質問リレーの指示(フォーマットは後述)
-- 「検索は Grep ツールまたは `git grep` / `rg` を使い、Bash の `grep -r` / `find <dir>` は使わない(gitignore された `.secret.local` 等の deny ルール対象ファイルを走査して承認待ちになる)」という制約
+- 「検索は Grep ツールまたは `git grep` / `rg` を使い、Bash の `grep -r` / `find <dir>` は使わない(gitignore されたファイルや機密ファイルを誤って走査しないため)」という制約
 - 最終メッセージの 1 行目は `status: done` または `status: needs-input`。続けて返すサマリの形式:
   - triage: tier / source / 決め手(3 行)
   - research: AC 数、未確認の仮定の件数、難易度シグナルの要約(3 行)
@@ -326,7 +326,7 @@ TaskCreate 系ツールがある環境(Claude Code)では、tier 確定後(tier 
    - Claude Code: SendMessage で同じ subagent(`agents` に記録した `agentId`)に「questions.json に回答を書いた。続きから進めよ」と送る
    - agy: `agents` に記録した `conversation_id` を `--conversation` に渡して再開する:
      ```bash
-     agy -p --mode auto --output-format json --model <full-id> --conversation "<conversation_id>" --dangerously-skip-permissions "tmp/issues/<issue番号>/questions.json に回答を書いた。続きから進めよ" </dev/null
+     agy --mode auto --output-format json --model <full-id> --conversation "<conversation_id>" -p "tmp/issues/<issue番号>/questions.json に回答を書いた。続きから進めよ" </dev/null
      ```
 4. `status: done` が返るまで 1〜3 を繰り返す(research は 1 テーマずつ質問するので複数回になりうる。毎回最新の判断材料が反映された HTML をビューアで表示してから質問する)
 5. 再開できない(subagent や会話履歴が失われた等)場合は、questions.json の回答を含めて同じステップを新規起動する(サブスキルは既存成果物と回答を読んで再開する)
@@ -372,7 +372,7 @@ questions.json のフォーマット(AskUserQuestion と同じ構造):
 
 ### notify-discord への引数
 
-dev が実施内容のサマリを組み立てて `/notify-discord <サマリ>` として渡す。**pitch の要領**(結論・成果を先頭に、続けて要点)で構成する: 何ができたか(1-2 行)→ tier と使ったモデル → テスト・レビュー結果の要点 → 実施ステップ → 主要成果物のパス(詳細な解説は quiz.html の解説パートを案内)。notify-discord 側からユーザーへの質問が発生しない状態で呼び出すこと(`webhook_url` 未設定なら dev が事前に検出し、そのステップだけ inline で実行する)。
+dev が実施内容のサマリを組み立てて `/notify-discord <サマリ>` として渡す。**pitch の要領**(結論・成果を先頭に、続けて要点)で構成する: 何ができたか(1-2 行)→ tier と使ったモデル → テスト・レビュー結果の要点 → 実施ステップ → 主要成果物のパス(詳細な解説は quiz.html の解説パートを案内)。notify-discord 側からユーザーへの質問が発生しない状態で呼び出すこと(設定ファイルの存在のみ確認し、URL の値は読み込まない。設定ファイルが無い場合のみ、そのステップを inline で実行する)。
 
 ## ループ(4 種)と上限
 

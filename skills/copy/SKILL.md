@@ -8,17 +8,32 @@ allowed-tools: Bash
 
 | 対象 | コピーする内容 |
 |---|---|
-| 存在するファイルパス | ファイルの中身 (`pbcopy < <path>`) |
+| 存在するファイルパス | ファイルの中身 (`pbcopy < "$ABS_PATH"`) |
 | 「さっきの出力」「この URL」等の会話参照 | 会話中の該当内容 |
 | それ以外のテキスト | 引数のテキストそのまま |
 
+## 安全ルール
+
+- **機密情報はコピーしない**: `.env`・`.secret*`・秘密鍵 (`*.pem` / `*.key` / `~/.ssh/*`)・API キー・認証トークン・パスワード等の機密ファイルや秘密情報を対象とする依頼は拒否し、理由を伝える
+- **シェル展開によるコマンドインジェクションを防ぐ**: ファイルパスは必ずダブルクォートで囲み、テキストはダブルクォート内に直接展開せずシングルクォート終端のヒアドキュメント (`<<'EOF'`) で stdin から渡す。ファイルコピー時は `pbcopy < "$ABS_PATH"` を使い、内容をモデル出力へ展開しない
+
+## コマンド形式
+
 ```bash
-pbcopy < "<absolute-path>"           # ファイル
-printf '%s' "<text>" | pbcopy        # テキスト (末尾改行を付けない)
+# ファイル (パスをダブルクォートで囲みリダイレクトで渡す)
+pbcopy < "$ABS_PATH"
+
+# テキスト (シングルクォート終端ヒアドキュメントで展開を抑止し、末尾改行なしで渡す)
+LC_ALL=C awk 'NR>1{printf "\n"} {printf "%s", $0}' <<'EOF' | pbcopy
+<text>
+EOF
 ```
 
-- 画像ファイル (`.png` `.jpg` 等) は pbcopy だと壊れるので osascript で画像としてコピーする:
-  `osascript -e 'set the clipboard to (read (POSIX file "<absolute-path>") as «class PNGf»)'` (JPEG は `JPEG picture`)
+- 画像ファイル (`.png` `.jpg` 等) は pbcopy だと壊れるので `osascript` に `on run argv` で引数渡ししてコピーする (パスをスクリプト文字列へ直接補間しない):
+  ```bash
+  osascript -e 'on run argv' -e 'set the clipboard to (read (POSIX file (item 1 of argv)) as «class PNGf»)' -e 'end run' -- "$ABS_PATH"
+  ```
+  (JPEG は `«class PNGf»` を `JPEG picture` に変える)
 - どれを指しているか曖昧な場合 (同名ファイルが複数ある、会話参照が特定できない等) はユーザーに確認する
 
 ## 完了報告

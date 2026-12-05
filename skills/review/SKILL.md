@@ -139,7 +139,7 @@ CSS による重要度の色分け（must=赤 / should=黄 / nit=灰）、観点
 - 指摘には必ず `ファイルパス:行番号` を含める
 - 指摘ごとに重要度（must / should / nit）を付与
 - 良い点も積極的にコメントする
-- コードベースの検索は Grep ツール、または `git grep` / `rg` を使う（gitignore されたファイルを読まない）。Bash の `grep -r` / `find <dir>` は `.secret.local` 等の deny ルール対象ファイルを走査して承認待ちになるため使わない。やむを得ず使う場合は `--exclude='.secret*' --exclude-dir=node_modules` を必ず付ける
+- コードベースの検索は Grep ツール、または `git grep` / `rg` を使う（gitignore されたファイルや機密ファイルを誤って走査しないため）。Bash の `grep -r` / `find <dir>` は使わず、やむを得ず使う場合は `--exclude='.secret*' --exclude-dir=node_modules` を必ず付ける
 ```
 
 パスは**絶対パス**で渡す（エージェントや CLI の CWD が親と一致する保証がないため）。`<review-perspectives>` には本 SKILL.md 冒頭の「レビュー観点」セクションの表を**そのまま転記して**展開する（観点表の定義は 1 箇所に保つため、プロンプト内には重複記載しない）。
@@ -148,7 +148,7 @@ CSS による重要度の色分け（must=赤 / should=黄 / nit=灰）、観点
 
 - 実行環境（Claude Code / agy 等）を問わず、親セッションのモデル（例: `/dev` が `gemini-4-hydrogen-low` で起動した統合親）に影響されず **`gemini-4-neon-high` の独立視点**を厳密に保証するため、`agy` CLI を非対話実行する。共通プロンプトを `<output-dir>/prompt-agy.txt` に書き出し、以下を実行する（`</dev/null` で stdin 待ちハングを防ぐ）:
   ```bash
-  agy -p --mode auto --model gemini-4-neon-high --dangerously-skip-permissions "$(cat <output-dir 絶対パス>/prompt-agy.txt)" </dev/null
+  agy --mode auto --model gemini-4-neon-high -p "$(cat <output-dir 絶対パス>/prompt-agy.txt)" </dev/null
   ```
 - `agy` CLI が実行できない場合のみ、実行環境が agy であれば `invoke_subagent`（`TypeName: "self"`, `Role: "Antigravity Code Reviewer"`）または本会話内で同じ観点・同じ出力形式でレビューを実施し `<output-dir>/review-agy.html` に Write する（その際、4-B / 4-C の出力はまだ読まない）
 
@@ -159,7 +159,7 @@ CSS による重要度の色分け（must=赤 / should=黄 / nit=灰）、観点
 - **実行環境が Claude Code 以外（agy 等）の場合**:
   - 共通プロンプト（`<output-file> = review-claude.html`）を `<output-dir>/prompt-claude.txt` に Write し、Bash ツールで `claude` CLI を `claude-fable-5-2`（effort `high`）で非対話実行する（`</dev/null` で stdin を閉じる）:
     ```bash
-    claude -p --model claude-fable-5-2 --effort high --dangerously-skip-permissions --allowedTools "Read,Write,Grep,Glob,Bash(git grep:*),Bash(rg:*)" "$(cat <output-dir 絶対パス>/prompt-claude.txt)" </dev/null
+    claude -p --model claude-fable-5-2 --effort high --allowedTools "Read,Write,Grep,Glob,Bash(git grep:*),Bash(rg:*)" "$(cat <output-dir 絶対パス>/prompt-claude.txt)" </dev/null
     ```
 
 #### 4-C. Codex (astra) レビュー（出力: `<output-dir>/review-codex.html`）

@@ -113,17 +113,28 @@
   .card .v { font-size:15px; font-weight:600; margin-top:2px; word-break:break-all; }
   .progress { height:8px; background:var(--border); border-radius:4px; overflow:hidden; margin:10px 0 4px; }
   .progress i { display:block; height:100%; background:var(--ok); }
-  table.t { width:100%; border-collapse:collapse; background:var(--panel); border:1px solid var(--border); border-radius:8px; overflow:hidden; }
+  .table-wrap { overflow-x:auto; max-inline-size:100%; background:var(--panel); border:1px solid var(--border); border-radius:8px; }
+  table.t { width:100%; border-collapse:separate; border-spacing:0; background:var(--panel); }
   table.t th, table.t td { text-align:left; padding:7px 10px; border-bottom:1px solid var(--border); vertical-align:top; }
-  table.t th { color:var(--muted); font-weight:500; font-size:11px; }
-  table.t tr:last-child td { border-bottom:0; }
-  .badge { display:inline-block; padding:1px 7px; border-radius:10px; font-size:11px; font-weight:600; }
+  table.t thead th { color:var(--muted); font-weight:500; font-size:11px; position:sticky; inset-block-start:0; z-index:2; background:color-mix(in srgb, var(--muted) 6%, var(--panel)); white-space:nowrap; }
+  table.t thead th:first-child { inset-inline-start:0; z-index:3; }
+  table.t tbody th { position:sticky; inset-inline-start:0; z-index:1; background:var(--panel); font-weight:500; white-space:nowrap; }
+  table.t tbody tr:last-child th, table.t tbody tr:last-child td { border-bottom:0; }
+  .badge { display:inline-block; padding:1px 7px; border-radius:10px; font-size:11px; font-weight:600; white-space:nowrap; }
   .b-done { background:color-mix(in srgb, var(--ok) 18%, transparent); color:var(--ok); }
   .b-skip { background:color-mix(in srgb, var(--muted) 18%, transparent); color:var(--muted); }
   .b-run  { background:color-mix(in srgb, var(--run) 18%, transparent); color:var(--run); }
   .b-todo { color:var(--muted); }
-  .b-fail { background:color-mix(in srgb, #cf222e 18%, transparent); color:#cf222e; }
+  .b-fail { background:color-mix(in srgb, var(--del) 18%, transparent); color:var(--del); }
   .b-wait { background:var(--wait); color:#fff; }
+  .b-loop { background:color-mix(in srgb, var(--accent) 16%, transparent); color:var(--accent); }
+  .b-warn { background:color-mix(in srgb, var(--new) 20%, transparent); color:var(--new); }
+  .rounds { display:flex; flex-wrap:wrap; gap:4px; margin-top:4px; }
+  .rounds:first-child { margin-top:0; }
+  .round-chip { display:inline-flex; align-items:center; gap:4px; padding:1px 6px; border-radius:6px; font-family:ui-monospace, SFMono-Regular, Menlo, monospace; font-size:11px; background:color-mix(in srgb, var(--muted) 12%, transparent); color:var(--text); white-space:nowrap; }
+  .round-chip .idx { color:var(--muted); font-weight:600; }
+  .round-chip.running { background:color-mix(in srgb, var(--run) 16%, transparent); color:var(--run); }
+  .round-chip.running .idx { color:var(--run); }
   .mono { font-family:ui-monospace, SFMono-Regular, Menlo, monospace; font-size:12px; }
   .muted { color:var(--muted); }
   .note { font-size:12px; color:var(--muted); }
@@ -254,8 +265,12 @@ function renderWaiting() {
   const rpill = $('runBar');
   rpill.hidden = !!w || !run;
   if (!w && run) {
-    const d = dur(ds?.timings?.[run]);
-    rpill.innerHTML = `<span class="dot"></span><span>実行中: ${esc(run)}${d ? ` · ${esc(d)}` : ''}</span>`;
+    const runs = stepRuns(ds?.timings, run);
+    const sum = runsSummary(runs);
+    const latest = sum.items.length ? sum.items[sum.items.length - 1] : null;
+    const d = latest && latest.text !== '—' ? latest.text : '';
+    const detail = sum.count > 1 ? ` (#${sum.count}${d ? ` · ${d}` : ''})` : d ? ` · ${d}` : '';
+    rpill.innerHTML = `<span class="dot"></span><span>実行中: ${esc(run)}${esc(detail)}</span>`;
     const target = PAGES.find(p => p.step === run && isAvail(p)) || PAGES[0];
     rpill.onclick = () => target && show(target.key);
   }
@@ -304,8 +319,132 @@ const badge = st => {
   const head = st.split(' ')[0], rest = st.slice(head.length).trim();
   return `<span class="badge ${cls}">${esc(head)}</span>${rest ? ` <span class="note">${esc(rest)}</span>` : ''}`;
 };
-const fmtDur = ms => ms < 60000 ? `${Math.round(ms/1000)}s` : ms < 3600000 ? `${Math.floor(ms/60000)}m${Math.round(ms%60000/1000).toString().padStart(2,'0')}s` : `${Math.floor(ms/3600000)}h${Math.floor(ms%3600000/60000).toString().padStart(2,'0')}m`;
-const dur = t => { if (!t?.started) return ''; const end = t.finished ? new Date(t.finished) : new Date(); const d = fmtDur(end - new Date(t.started)); return t.finished ? d : `${d}…`; };
+const LOOP_ORDER = ['review_plan','test_inner','test_outer','review'];
+const LOOP_META = {
+  review_plan: { label:'review-plan', step:'review-plan' },
+  test_inner:  { label:'test (内側)',  step:'test' },
+  test_outer:  { label:'test (外側)',  step:null },
+  review:      { label:'review',      step:'review' },
+};
+const STEP_LOOP_KEY = { 'review-plan':'review_plan', test:'test_inner', review:'review' };
+const LOOP_FIX_STEP = { 'review-plan':'plan', test:'implement', review:'implement' };
+function isLegacySingleTiming(timings, step, count, loopCount, currentRun) {
+  if (count !== 1 || !(loopCount > 0)) return false;
+  const raw = timings?.[step];
+  if (Array.isArray(raw) || (raw && typeof raw === 'object' && (Array.isArray(raw.rounds) || Array.isArray(raw.runs)))) return false;
+  if (loopCount === 1 && currentRun && LOOP_FIX_STEP[step] === currentRun) return false;
+  return true;
+}
+const durFmtNarrow = typeof Intl?.DurationFormat === 'function' ? new Intl.DurationFormat('ja-JP', { style:'narrow' }) : null;
+const durFmtZero = typeof Intl?.DurationFormat === 'function' ? new Intl.DurationFormat('ja-JP', { style:'narrow', secondsDisplay:'always' }) : null;
+function fmtDur(ms) {
+  if (ms == null || !Number.isFinite(ms)) return '';
+  const totalSec = Math.max(0, Math.round(ms / 1000));
+  if (totalSec === 0) return durFmtZero ? durFmtZero.format({ seconds:0 }) : '0s';
+  if (totalSec < 60) return durFmtNarrow ? durFmtNarrow.format({ seconds:totalSec }) : `${totalSec}s`;
+  if (totalSec < 3600) {
+    const minutes = Math.floor(totalSec / 60), seconds = totalSec % 60;
+    return durFmtNarrow ? durFmtNarrow.format({ minutes, seconds }) : `${minutes}m${seconds ? `${String(seconds).padStart(2,'0')}s` : ''}`;
+  }
+  const hours = Math.floor(totalSec / 3600), minutes = Math.floor((totalSec % 3600) / 60);
+  return durFmtNarrow ? durFmtNarrow.format({ hours, minutes }) : `${hours}h${minutes ? `${String(minutes).padStart(2,'0')}m` : ''}`;
+}
+function parseEpochMs(iso) {
+  if (!iso) return NaN;
+  if (typeof Temporal !== 'undefined') {
+    try { return Temporal.Instant.from(iso).epochMilliseconds; } catch {}
+  }
+  return Date.parse(iso);
+}
+function nowEpochMs() {
+  return typeof Temporal !== 'undefined' ? Temporal.Now.instant().epochMilliseconds : Date.now();
+}
+function isTimingEntry(v) {
+  return Boolean(v && typeof v === 'object' && !Array.isArray(v) && (v.started || typeof v.duration_ms === 'number' || typeof v.duration_sec === 'number'));
+}
+function stepRuns(timings, step) {
+  if (!timings || !step) return [];
+  const raw = timings[step];
+  if (Array.isArray(raw)) return raw.filter(isTimingEntry);
+  if (raw && typeof raw === 'object') {
+    const nested = Array.isArray(raw.rounds) ? raw.rounds : Array.isArray(raw.runs) ? raw.runs : null;
+    if (nested) return nested.filter(isTimingEntry);
+  }
+  const escaped = step.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const re = new RegExp(`^${escaped}(?:[-_#\\s]|[-_\\s]?(?:round|r)[-_#\\s]?)(\\d+)$`, 'i');
+  const numbered = [];
+  for (const [k, v] of Object.entries(timings)) {
+    const m = re.exec(k);
+    if (m && isTimingEntry(v)) numbered.push({ idx:Number(m[1]), entry:v });
+  }
+  if (numbered.length) {
+    numbered.sort((a, b) => a.idx - b.idx);
+    const list = numbered.map(x => x.entry);
+    if (isTimingEntry(raw) && !list.some(e => e.started && e.started === raw.started)) {
+      list.push(raw);
+      list.sort((a, b) => (parseEpochMs(a.started) || 0) - (parseEpochMs(b.started) || 0));
+    }
+    return list;
+  }
+  return isTimingEntry(raw) ? [raw] : [];
+}
+function runMs(entry, isLatest = true) {
+  if (!isTimingEntry(entry)) return null;
+  if (entry.started) {
+    const startMs = parseEpochMs(entry.started);
+    if (Number.isNaN(startMs)) return null;
+    if (entry.finished) {
+      const endMs = parseEpochMs(entry.finished);
+      return Number.isNaN(endMs) ? null : Math.max(0, endMs - startMs);
+    }
+    return isLatest ? Math.max(0, nowEpochMs() - startMs) : null;
+  }
+  if (typeof entry.duration_ms === 'number' && Number.isFinite(entry.duration_ms)) return Math.max(0, entry.duration_ms);
+  if (typeof entry.duration_sec === 'number' && Number.isFinite(entry.duration_sec)) return Math.max(0, entry.duration_sec * 1000);
+  return null;
+}
+function runsSummary(runs) {
+  if (!runs.length) return { count:0, totalMs:null, running:false, items:[] };
+  let totalMs = 0, hasAny = false, running = false;
+  const items = runs.map((entry, i) => {
+    const isLatest = i === runs.length - 1;
+    const isRunning = isLatest && Boolean(entry.started) && !entry.finished;
+    const ms = runMs(entry, isLatest);
+    if (ms != null) { totalMs += ms; hasAny = true; }
+    if (isRunning) running = true;
+    return { idx:i + 1, entry, ms, isRunning, text: ms != null ? `${fmtDur(ms)}${isRunning ? '…' : ''}` : '—' };
+  });
+  return { count:runs.length, totalMs: hasAny ? totalMs : null, running, items };
+}
+function fmtClock(iso) {
+  const ms = parseEpochMs(iso);
+  if (Number.isNaN(ms)) return '';
+  return new Date(ms).toLocaleTimeString('ja-JP', { hour:'2-digit', minute:'2-digit', second:'2-digit' });
+}
+function runTooltip(entry, idx) {
+  const parts = [];
+  if (idx != null) parts.push(`#${idx}`);
+  if (entry.started) {
+    const s = fmtClock(entry.started), e = entry.finished ? fmtClock(entry.finished) : '実行中';
+    if (s) parts.push(`${s} → ${e}`);
+  }
+  const extra = entry.result ?? entry.verdict ?? entry.note;
+  if (extra) parts.push(String(extra));
+  return parts.join(' · ');
+}
+function renderRoundChips(sum) {
+  if (!sum.items.length) return '';
+  return `<div class="rounds">${sum.items.map(it => {
+    const extra = it.entry.result ?? it.entry.verdict ?? it.entry.note;
+    const tip = runTooltip(it.entry, it.idx);
+    return `<span class="round-chip${it.isRunning ? ' running' : ''}"${tip ? ` title="${esc(tip)}"` : ''}><span class="idx">#${it.idx}</span>${esc(it.text)}${extra ? ` <span class="muted">(${esc(extra)})</span>` : ''}</span>`;
+  }).join('')}</div>`;
+}
+function dur(t) {
+  const runs = Array.isArray(t) ? t.filter(isTimingEntry) : isTimingEntry(t) ? [t] : [];
+  const s = runsSummary(runs);
+  return s.totalMs != null ? `${fmtDur(s.totalMs)}${s.running ? '…' : ''}` : '';
+}
 const KW_SET = new Set('const,let,var,function,return,if,else,elif,fi,then,for,in,of,while,do,done,switch,case,esac,break,continue,default,class,interface,type,enum,struct,impl,trait,pub,fn,async,await,import,export,from,as,try,catch,except,finally,throw,raise,new,delete,typeof,instanceof,void,yield,this,super,extends,implements,static,private,protected,public,readonly,abstract,def,pass,lambda,with,global,nonlocal,package,func,defer,go,select,chan,map,use,mod,crate,match,mut,ref,where,local,source,echo,exit,set,unset'.split(','));
 const LIT_SET = new Set('true,false,null,undefined,None,True,False,nil,self,NaN,Infinity'.split(','));
 function detectLang(path) {
@@ -445,7 +584,9 @@ function renderDiff() {
   const box = $('diff'), sy = box.scrollTop;
   const ds = state.devState, st = ds?.steps?.implement, w = waiting();
   const isRun = st && !/^(completed|skipped)/.test(st);
-  const t = dur(ds?.timings?.implement), m = ds?.models?.implement;
+  const implSum = runsSummary(stepRuns(ds?.timings, 'implement'));
+  const t = implSum.totalMs != null ? `${fmtDur(implSum.totalMs)}${implSum.running ? '…' : ''}${implSum.count > 1 ? ` (${implSum.count}回)` : ''}` : '';
+  const m = ds?.models?.implement;
   const runBanner = w && w.step === 'implement'
     ? `<div class="banner"><b>⏸ ユーザーの回答待ち (implement)</b><span>${esc(waitLabel(w))}</span>${w.summary ? `<span class="note">${esc(w.summary)}</span>` : ''}</div>`
     : isRun
@@ -528,36 +669,119 @@ function renderDash() {
   const running = runningStep();
   const w = waiting(), wTarget = waitTarget(w);
   const banner = w ? `<div class="banner"><b>⏸ ユーザーの回答待ち</b><span>${esc(waitLabel(w))}</span>${w.step ? `<span class="mono">${esc(w.step)}</span>` : ''}${waitSince(w) ? `<span class="muted">${esc(waitSince(w))} 経過</span>` : ''}${wTarget ? `<button class="diff-btn" style="margin-left:auto" onclick="show('${esc(wTarget.key)}')">判断材料を見る (${esc(wTarget.file || wTarget.label)}) →</button>` : ''}${w.summary ? `<span class="note">${esc(w.summary)}</span>` : ''}<span class="note">ターミナルに戻って回答すると再開します</span></div>` : '';
+  const stepSums = Object.fromEntries(STEPS.map(k => [k, runsSummary(stepRuns(timings, k))]));
+  let allMs = 0, hasAnyMs = false, anyStepRunning = false;
+  for (const k of STEPS) {
+    if (stepSums[k].totalMs != null) { allMs += stepSums[k].totalMs; hasAnyMs = true; }
+    if (stepSums[k].running) anyStepRunning = true;
+  }
+  const summaryLoopCard = (stepName, loopKey) => {
+    const sum = stepSums[stepName], lc = typeof loops[loopKey] === 'number' ? loops[loopKey] : null;
+    if (!sum.count && !(lc > 0)) return [];
+    const isLegacyMulti = isLegacySingleTiming(timings, stepName, sum.count, lc, running);
+    let body = '';
+    if (sum.count > 1) {
+      const loopNote = lc != null ? `${lc}ループ` : `${sum.count - 1}ループ`;
+      body = `${sum.count}回 <span class="note">(${esc(loopNote)})</span>${sum.totalMs != null ? `<div class="note mono">${esc(fmtDur(sum.totalMs))}${sum.running ? '…' : ''}</div>` : ''}`;
+    } else if (isLegacyMulti) {
+      body = `${lc}ループ<div class="note mono">最新 ${esc(sum.items[0].text)}</div>`;
+    } else if (sum.count === 1) {
+      body = `1回 <span class="note">(${lc ?? 0}ループ)</span><div class="note mono">${esc(sum.items[0].text)}</div>`;
+    } else {
+      body = `${lc}ループ`;
+    }
+    return [[stepName, body]];
+  };
   const cards = [
     ['issue', issueLink(ds, `#${esc(ds.issue ?? '?')}`) + (ds.issue_url ? ` <span class="note">${esc(ds.issue_url.replace(/^https?:\/\/github\.com\//, '').replace(/\/issues\/\d+$/, ''))}</span>` : '')], ['status', w ? `<span class="badge b-wait">waiting</span> <span class="note">${esc(waitLabel(w))}</span>` : ds.status ?? (running ? `running: ${running}` : '—')],
     ['tier', `${ds.tier ?? '—'}${ds.tier_source ? ` <span class="note">(${esc(ds.tier_source)})</span>` : ''}${ds.fixed ? ` <span class="note">fixed ${esc(ds.fixed.model)}/${esc(ds.fixed.effort)}</span>` : ''}`],
     ['mode', ds.mode ?? '—'], ['runtime', `<span class="mono">${esc(ds.runtime ?? '—')}</span>`], ['session model', `<span class="mono">${esc(ds.session_model ?? '—')}</span>`],
     ['agents', ds.agents_ready === false ? '<span class="badge b-fail">not ready</span>' : ds.agents_ready ? '<span class="badge b-done">ready</span>' : '—'],
+    ...(hasAnyMs ? [['総所要', `<span class="mono">${esc(fmtDur(allMs))}${anyStepRunning ? '…' : ''}</span>`]] : []),
+    ...summaryLoopCard('review-plan', 'review_plan'),
+    ...summaryLoopCard('review', 'review'),
     ...(ds.pr_url ? [['pr', `<a class="issue" href="${esc(ds.pr_url)}" target="_blank" rel="noopener">${esc(ds.pr_url.replace(/^https?:\/\/github\.com\/[^/]+\/[^/]+\/pull\//, '#'))}</a>`]] : []),
   ].map(([k, v]) => `<div class="card"><div class="k">${k}</div><div class="v">${v}</div></div>`).join('');
   const rows = STEPS.map(k => {
     const m = models[k] ? models[k] : (steps[k]?.startsWith('skipped') ? '' : '');
     const reason = ds.skip_reasons?.[k] ? `<span class="note">${esc(ds.skip_reasons[k])}</span>` : '';
     const st = w && w.step === k ? `waiting ${waitLabel(w)}` : steps[k];
-    return `<tr><td class="mono">${k}</td><td>${badge(st)}</td><td class="mono">${esc(m) || '<span class="muted">—</span>'}</td><td class="mono">${dur(timings[k]) || '<span class="muted">—</span>'}</td><td>${reason}</td></tr>`;
+    const sum = stepSums[k];
+    const lk = STEP_LOOP_KEY[k], lc = lk && typeof loops[lk] === 'number' ? loops[lk] : null;
+    const isLegacyMulti = isLegacySingleTiming(timings, k, sum.count, lc, running);
+    const countCell = sum.count > 1
+      ? `<span class="badge b-loop">${sum.count}回</span>${lc != null && lc > 0 ? ` <span class="note">${lc}ループ</span>` : ''}`
+      : isLegacyMulti || (lc != null && lc > 0)
+      ? `<span class="badge b-loop">${lc}ループ</span>`
+      : sum.count === 1
+      ? '<span class="muted">1回</span>'
+      : '<span class="muted">—</span>';
+    let durCell = '<span class="muted">—</span>';
+    if (sum.count === 1) {
+      const tip = runTooltip(sum.items[0].entry);
+      durCell = `<span class="mono"${tip ? ` title="${esc(tip)}"` : ''}>${esc(sum.items[0].text)}</span>${isLegacyMulti ? ' <span class="note">(最新回のみ)</span>' : ''}`;
+    } else if (sum.count >= 2) {
+      const totalLabel = sum.totalMs != null ? `${fmtDur(sum.totalMs)}${sum.running ? '…' : ''}` : '—';
+      durCell = `<div class="mono"><b>${esc(totalLabel)}</b></div>${renderRoundChips(sum)}`;
+    }
+    return `<tr><th scope="row" class="mono">${k}</th><td>${badge(st)}</td><td class="mono">${esc(m) || '<span class="muted">—</span>'}</td><td>${countCell}</td><td>${durCell}</td><td>${reason}</td></tr>`;
   }).join('');
-  const loopRows = Object.entries(loops).map(([k, v]) => `<tr><td class="mono">${esc(k)}</td><td>${esc(v)}</td></tr>`).join('');
-  const fails = (ds.test_failures ?? []).map((r, i) => `<tr><td>round ${i+1}</td><td>${r.map(esc).join('<br>')}</td></tr>`).join('');
-  const dod = Object.entries(ds.dod ?? {}).map(([k, v]) => `<tr><td class="mono">${esc(k)}</td><td>${esc(v)}</td></tr>`).join('');
+  const loopKeys = [];
+  const hasLoopObj = Object.keys(loops).length > 0;
+  for (const k of LOOP_ORDER) {
+    const step = LOOP_META[k].step;
+    if (k in loops || (!hasLoopObj && step && stepSums[step]?.count > 0)) loopKeys.push(k);
+  }
+  for (const k of Object.keys(loops)) if (!loopKeys.includes(k)) loopKeys.push(k);
+  const loopRows = loopKeys.map(k => {
+    const meta = LOOP_META[k] || { label:k, step:null };
+    const rawCount = loops[k], lc = typeof rawCount === 'number' ? rawCount : null;
+    const sum = meta.step ? stepSums[meta.step] : { count:0, totalMs:null, running:false, items:[] };
+    const st = meta.step ? steps[meta.step] : '';
+    const isSkipped = Boolean(st && st.startsWith('skipped')) && !(lc > 0) && sum.count === 0;
+    const isLegacyMulti = isLegacySingleTiming(timings, meta.step, sum.count, lc, running);
+    const loopCell = isSkipped
+      ? '<span class="badge b-skip">skipped</span>'
+      : lc != null
+      ? `<span class="badge ${lc > 0 ? 'b-warn' : 'b-skip'}">${lc}回</span>`
+      : rawCount != null
+      ? esc(rawCount)
+      : sum.count > 1
+      ? `<span class="badge b-warn">${sum.count - 1}回</span>`
+      : '<span class="muted">—</span>';
+    const execCell = isLegacyMulti
+      ? '<span class="muted">1件記録</span> <span class="note">(最新回のみ)</span>'
+      : sum.count > 0
+      ? `<span class="mono">${sum.count}回</span>`
+      : '<span class="muted">—</span>';
+    const totalCell = isLegacyMulti
+      ? `<span class="muted">—</span> <span class="note">(最新: ${esc(sum.items[0].text)})</span>`
+      : sum.totalMs != null
+      ? `<span class="mono"><b>${esc(fmtDur(sum.totalMs))}${sum.running ? '…' : ''}</b></span>`
+      : '<span class="muted">—</span>';
+    const roundsCell = isLegacyMulti
+      ? `<div class="rounds"><span class="round-chip">最新回 ${esc(sum.items[0].text)}</span></div><span class="note">過去の回は未記録</span>`
+      : sum.count > 0
+      ? renderRoundChips(sum)
+      : '<span class="muted">—</span>';
+    return `<tr><th scope="row"><span class="mono">${esc(meta.label)}</span>${meta.label !== k ? ` <span class="note mono">${esc(k)}</span>` : ''}</th><td>${loopCell}</td><td>${execCell}</td><td>${totalCell}</td><td>${roundsCell}</td></tr>`;
+  }).join('');
+  const fails = (ds.test_failures ?? []).map((r, i) => `<tr><th scope="row">round ${i+1}</th><td>${r.map(esc).join('<br>')}</td></tr>`).join('');
+  const dod = Object.entries(ds.dod ?? {}).map(([k, v]) => `<tr><th scope="row" class="mono">${esc(k)}</th><td>${esc(v)}</td></tr>`).join('');
   const extra = [['direction', ds.direction], ['effort_advised', ds.effort_advised],
     ['triage_confirm', ds.triage_confirm_result && `${ds.triage_confirm_result.tier} (${ds.triage_confirm_result.source}) ${ds.triage_confirm_result.note ?? ''}`]]
-    .filter(([, v]) => v).map(([k, v]) => `<tr><td class="mono">${k}</td><td>${esc(v)}</td></tr>`).join('');
+    .filter(([, v]) => v).map(([k, v]) => `<tr><th scope="row" class="mono">${k}</th><td>${esc(v)}</td></tr>`).join('');
   $('dash').innerHTML = `
     ${banner}
     <h2>進捗 <span class="note">${done} / ${STEPS.length} ステップ${w ? ` · 回答待ち: ${esc(w.step ?? '')}` : running ? ` · 実行中: ${esc(running)}` : ''}</span></h2>
     <div class="progress"><i style="width:${Math.round(done / STEPS.length * 100)}%"></i></div>
     <div class="cards" style="margin-top:12px">${cards}</div>
-    <h2>ステップ <span class="note">model / effort は実際に起動した値(dev-state.json の models)</span></h2>
-    <table class="t"><tr><th>step</th><th>status</th><th>model / effort</th><th>所要</th><th>備考</th></tr>${rows}</table>
-    ${loopRows ? `<h2>ループ</h2><table class="t"><tr><th>loop</th><th>回数</th></tr>${loopRows}</table>` : ''}
-    ${fails ? `<h2>test 失敗項目</h2><table class="t"><tr><th>round</th><th>項目</th></tr>${fails}</table>` : ''}
-    ${dod ? `<h2>DoD</h2><table class="t"><tr><th>項目</th><th>判定</th></tr>${dod}</table>` : ''}
-    ${extra ? `<h2>その他</h2><table class="t">${extra}</table>` : ''}`;
+    <h2 id="dash-steps-h">ステップ <span class="note">model / effort は実際に起動した値(dev-state.json の models)・複数回実行したステップは合計と各回を表示</span></h2>
+    <div tabindex="0" role="region" aria-labelledby="dash-steps-h" class="table-wrap"><table class="t"><thead><tr><th scope="col">step</th><th scope="col">status</th><th scope="col">model / effort</th><th scope="col">回数</th><th scope="col">所要</th><th scope="col">備考</th></tr></thead><tbody>${rows}</tbody></table></div>
+    ${loopRows ? `<h2 id="dash-loops-h">ループ <span class="note">ループ回数 = 差し戻し / 再実行回数・各回の所要時間は timings 配列から集計</span></h2><div tabindex="0" role="region" aria-labelledby="dash-loops-h" class="table-wrap"><table class="t"><thead><tr><th scope="col">loop</th><th scope="col">ループ回数</th><th scope="col">実行回数</th><th scope="col">合計所要</th><th scope="col">各回の所要</th></tr></thead><tbody>${loopRows}</tbody></table></div>` : ''}
+    ${fails ? `<h2 id="dash-fails-h">test 失敗項目</h2><div tabindex="0" role="region" aria-labelledby="dash-fails-h" class="table-wrap"><table class="t"><thead><tr><th scope="col">round</th><th scope="col">項目</th></tr></thead><tbody>${fails}</tbody></table></div>` : ''}
+    ${dod ? `<h2 id="dash-dod-h">DoD</h2><div tabindex="0" role="region" aria-labelledby="dash-dod-h" class="table-wrap"><table class="t"><thead><tr><th scope="col">項目</th><th scope="col">判定</th></tr></thead><tbody>${dod}</tbody></table></div>` : ''}
+    ${extra ? `<h2 id="dash-extra-h">その他</h2><div tabindex="0" role="region" aria-labelledby="dash-extra-h" class="table-wrap"><table class="t"><tbody>${extra}</tbody></table></div>` : ''}`;
 }
 function reloadFrame() {
   const f = $('frame'); let y = 0;

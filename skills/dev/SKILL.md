@@ -198,7 +198,13 @@ GitHub issue ( $ARGUMENTS ) に対して、計画から PR テキスト作成・
   "session_model": "claude-opus-5-5[1m]",
   "waiting": null,
   "models": { "triage-initial": "opus/medium", "research": "opus/high", "plan": "fable/high" },
-  "timings": { "research": { "started": "2026-10-08T10:00:00+09:00", "finished": "2026-10-08T10:12:30+09:00" } },
+  "timings": {
+    "research": { "started": "2026-10-08T10:00:00+09:00", "finished": "2026-10-08T10:12:30+09:00" },
+    "review-plan": [
+      { "started": "2026-10-08T10:20:00+09:00", "finished": "2026-10-08T10:23:40+09:00" },
+      { "started": "2026-10-08T10:28:00+09:00", "finished": "2026-10-08T10:30:15+09:00" }
+    ]
+  },
   "agents": { "research": "<agentId>" },
   "loops": { "review_plan": 0, "test_inner": 0, "test_outer": 0, "review": 0 },
   "test_failures": [["[AC2] 不正なメールでエラー"], ["[AC2] 不正なメールでエラー"]],
@@ -210,7 +216,7 @@ GitHub issue ( $ARGUMENTS ) に対して、計画から PR テキスト作成・
 - `create_pr` はセットアップ質問で選んだ Draft PR 作成の有無(`true` / `false`)。`pr_url` は `create-pr` ステップで作成・更新した PR の URL(未作成時は `null`)
 - `skips` は tier から導出した結果(自動スキップ含む)の記録。人が選ぶ項目ではない
 - `fixed` は `fixed:` 指定時のみ `{ "model": "opus", "effort": "high" }` (agy では `{ "model": "neon", "effort": "high" }` のようにモデル名と effort に分けて記録する — ビューアが `<model>/<effort>` で表示するため)
-- `models` は各ステップを実際に起動した `<model>/<effort>` またはフル ID(`gemini-4-neon-high` 等)の記録(ループで再実行しても同じ model なら上書きでよい)。`timings` はステップの開始・完了時刻(ISO 8601)。どちらもビューアの dashboard が表示する。`agents` は質問リレーの再開に使う識別子(Claude Code は `agentId`、agy は `--output-format json` で返る `conversation_id`。ステップ完了時に消してよい)
+- `models` は各ステップを実際に起動した `<model>/<effort>` またはフル ID(`gemini-4-neon-high` 等)の記録(ループで再実行しても同じ model なら上書きでよい)。`timings` はステップの開始・完了時刻(ISO 8601)。**ループで同じステップ(`review-plan`・`review`・`plan`・`implement`・`test`・`pr-text` 等)を再実行するときは上書きせず、`[{ "started": ..., "finished": ... }, ...]` の配列にして各回の開始・完了時刻をすべて保持する**(1 回目の実行は単一オブジェクトでも要素 1 の配列でもよい。2 回目開始時に配列化して追記する)。どちらもビューアの dashboard が表示する。`agents` は質問リレーの再開に使う識別子(Claude Code は `agentId`、agy は `--output-format json` で返る `conversation_id`。ステップ完了時に消してよい)
 - `runtime` は dev 本体が動いている実行環境(`claude-code` / `agy` / `codex` 等)
 - `agents_ready` は指定環境でのフル ID 起動準備が整ったか(false なら停止している。fallback は無い。Claude Code・agy 以外では `null`)
 - `waiting` はユーザーの回答待ちで停止している間だけ非 null(後述「入力待ちの記録」)。ビューアが実行中と区別して表示する
@@ -229,7 +235,7 @@ GitHub issue ( $ARGUMENTS ) に対して、計画から PR テキスト作成・
 
 | ステップ | page | 備考 |
 |---|---|---|
-| (セットアップ完了時) | `dashboard` | dev-state.json から進捗・各ステップの model / effort・所要時間・ループ回数・DoD を表示(自動更新) |
+| (セットアップ完了時) | `dashboard` | dev-state.json から進捗・各ステップの model / effort・実行回数・所要時間(合計と各回)・ループ回数・DoD を表示(自動更新) |
 | research | `research` | |
 | design | `design` | UX/UI 変更時のみ生成。モックアップ・状態仕様・Pros / Cons 比較を表示 |
 | plan | `plan` | checklist.html も同時生成されるが plan を表示 |
@@ -397,7 +403,7 @@ test 失敗ループは **内側(implement 単独リトライ)と外側(plan 巻
 - **早期エスカレーション条件**: 内側で **同一の checklist 項目が 2 回連続して失敗**したら、内側上限を待たずに外側へ出る。同じ箇所で 2 回転ぶのは実装の揺らぎではなく計画の欠陥のサインで、3 回目を回しても同じ箇所で転ぶため(待ち時間の純損失)。失敗項目が毎回違う場合は内側上限まで回す。判定には `checklist.html` の失敗項目を使い、各ラウンドの失敗項目を dev-state.json の `test_failures` に記録する
 - 外側に出るたび内側カウントを 0 にリセットする。**最悪ケースの test 実行回数 = 内側 3 × (外側 1 + 1) = 6 回**
 - **外側を 1 回に絞る理由**: 内側と外側は目的が違う。内側は**実装の欠陥**を直し、ラウンドごとに失敗項目が変わるなら情報が増えている。外側は**計画の欠陥**を直すもので、1 度書き直してもなお失敗するなら「必要な情報がパイプラインに入っていない」(AC が曖昧 / research が足りない / 暗黙の前提が違う)という証拠であり、同じ入力で同じエージェントがもう一度書き直しても出てこない。**そこが人に渡すべき点**。外側 1 周あたり plan の Fable / Neon を払うことも考えると、2 周目の期待値は低い
-- 各ループは**独立にカウント**し、dev-state.json の `loops` に記録する
+- 各ループは**独立にカウント**し、dev-state.json の `loops` に記録する。ループで再実行するステップ(`review-plan`・`plan`・`implement`・`test`・`review`・`pr-text` 等)の `timings.<step>` は上書きせず配列に追記し、各ラウンドの所要時間を残す
 - **S で上限に達した場合は tier 判定の誤りとみなし、tier を M に昇格して(`tier_source: "loop-promote"`)残りのステップを M として続行する**(research は飛ばしたまま。review-plan と quiz は以降有効になる)。M 以上で上限に達しても解消しない場合はループを終了し、状況をユーザーに報告して判断を仰ぐ(**auto でもここは停止する**)
 - **内側リトライでの implement 再実行は `/implement <issue> auto fix` で起動し、失敗した checklist 項目と `/test` の失敗内容をプロンプトに渡す**(何を直すべきか分かる状態で起動する)。計画自体の変更はさせない
 - **implement が `status: needs-replan` を返したら、内側カウントに関わらず即座に外側へエスカレーションする**(「計画を直さないと実装では直せない」という implement 側からの申告)。返ってきた「plan の何を直す必要があるか」を `/plan` の再実行プロンプトに渡す

@@ -45,8 +45,10 @@ GitHub issue ( $ARGUMENTS ) の難易度 tier を判定し、`tmp/issues/<issue�
 
 **`initial` / `confirm`(Gemini Decisions API)**
 
-1. 環境変数 `GEMINI_API_KEY` が設定されているか存在のみ確認する(`[ -n "${GEMINI_API_KEY:-}" ]`。キーの値は標準出力へ出さず、モデルの文脈にも載せない)。未設定の場合はそのまま fallback へ進む(1Password 等を使う場合は事前にシェル環境へ `export GEMINI_API_KEY=...` しておく)
-2. `criteria.json` の `model`(`gemini-decision-1`)と `questions` をそのまま入れ、手順 1 の `state` を JSON 文字列化して `input` に入れたペイロードで `POST https://generativelanguage.googleapis.com/v1beta/decisions` を curl で叩く(`-H "x-goog-api-key: ${GEMINI_API_KEY}"` で環境変数から直接参照し、`--max-time` は `fallback.timeout_seconds`)
+1. API キーの渡し方を次の順で決める(値は標準出力へ出さず、モデルの文脈にも載せない)。どちらも無ければそのまま fallback へ進む
+   - `tmp/issues/<issue番号>/dev-state.json` の `gemini_key_file` が非 null で、そのパスが読める(`[ -r <パス> ]`)→ curl に `-H @<パス>` で渡す(`x-goog-api-key: <値>` の 1 行だけのファイル。`/dev` が用意・破棄する。cat / Read で中身を開かない)
+   - 環境変数がある(`[ -n "${GEMINI_API_KEY:-}" ]`)→ `-H "x-goog-api-key: ${GEMINI_API_KEY}"` で環境変数から直接参照する
+2. `criteria.json` の `model`(`gemini-decision-1`)と `questions` をそのまま入れ、手順 1 の `state` を JSON 文字列化して `input` に入れたペイロードで `POST https://generativelanguage.googleapis.com/v1beta/decisions` を curl で叩く(キーは上の 1 の渡し方、`--max-time` は `fallback.timeout_seconds`)
 3. 応答の `answers.<id>.noul`(0.01〜0.99)を各 criterion のスコア、`answers.<id>.confidence`(0〜1)を確信度として取り出す
 4. `thresholds` を上から評価して最初に一致した tier を採用する(どれも一致しなければ `default`)。stage が `initial` のときは `thresholds.stage_overrides.initial` の式を優先する(`initial` では `ac_is_ambiguous` 単独の XL 昇格を抑止し、局所修正の過剰な L 昇格を防ぐ)
 5. **不確実帯のガード**: 一致した規則のうち、**実際に条件成立に寄与したブランチが参照する criterion のみ**について `uncertain_band`(0.4〜0.6)に入っていないか確認する(OR 条件で片方のブランチが明確に成立している場合、もう片方のブランチの値が不確実帯に入っていても棄却しない)。成立ブランチ内の criterion が不確実帯に入っていたら、その一致は採用せず `default`(M)に倒し、`uncertain: true` を記録する
@@ -103,4 +105,4 @@ criteria.json の `promote` を適用する。現在 tier より 1 段階だけ�
 - state には判定に必要な情報だけを入れる(無関係な情報は精度を下げる)。issue 本文が長い場合も切り詰めず、そのまま渡す
 - 質問文(criteria.json)は英語のまま保つ。日本語化しない
 - criteria.json の質問文と閾値を本スキル内に複製しない(定義は 1 箇所)
-- `GEMINI_API_KEY` の値をログ・ツール出力・成果物に絶対に出さない
+- `GEMINI_API_KEY` の値(`gemini_key_file` の中身を含む)をログ・ツール出力・成果物に絶対に出さない

@@ -170,6 +170,26 @@ GitHub issue ( $ARGUMENTS ) に対して、計画から PR テキスト作成・
 
 セットアップ質問の直後に「実行環境の準備」(前述)を行い、`agents_ready` を dev-state.json に記録する。
 
+### Gemini API キーの準備(triage 用)
+
+triage を呼ぶ run(tier 引数なし、かつ Claude Code / agy)だけ、セットアップ質問の直後 ― ユーザーが PC の前にいて 1Password の承認に応じられるうち ― に 1 回だけ行う。以降のステップは 1Password を呼ばない(離席中の承認待ちで triage が fallback に落ちるのを防ぐ)。
+
+1. `find "${TMPDIR:-/tmp}" -maxdepth 1 -name 'dev-gemini-key.*' -mmin +1440 -delete` で、異常終了した過去 run の残骸(24 時間超)を掃除する
+2. 環境変数 `GEMINI_API_KEY` があれば何もしない(`gemini_key_file: null`。triage が環境変数を使う)
+3. 無ければ `~/.agents/.skills-config/dev/config.json` の `gemini_key_op`(`{ "item": "<1Password の項目名>", "field": "<フィールドのラベル>" }`)を読み、**1 回の Bash 呼び出しで**一時ファイルへ直接書く(値を標準出力・モデルの文脈に出さない):
+
+   ```bash
+   umask 077; f="$(mktemp "${TMPDIR:-/tmp}/dev-gemini-key.XXXXXX")" \
+     && { printf 'x-goog-api-key: '; op item get "<item>" --fields "label=<field>" --reveal; } > "$f" 2>/dev/null \
+     && [ "$(wc -c < "$f")" -gt 30 ] && echo "$f" || { rm -f "$f"; echo failed; }
+   ```
+
+   成功したら出力されたパスを dev-state.json の `gemini_key_file` に記録する。config 未設定・`op` 無し・取得失敗なら `gemini_key_file: null` のまま進む(triage は fallback で動く)
+4. **破棄**: `/dev` が終わるとき(正常完了・ループ上限などの失敗終了・ユーザーによる中断のいずれも)に `rm -f <gemini_key_file>` し、dev-state.json の `gemini_key_file` を `null` に戻す。再開時に記録済みのパスが無ければ 1〜3 をやり直す
+5. triage の末尾サマリの `source` が fallback だった場合は、理由(`no_api_key` 等)を完了報告に 1 行で出す(黙って fallback し続けるのを防ぐ)
+
+run ごとに別ファイルなので、別 repo で並列に `/dev` を回しても衝突しない。ファイルの中身は cat / Read で開かない。
+
 ## tier の確定と反映
 
 1. tier 引数が指定されていればそれを採用し、`tier_source: "user"` とする。triage は呼ばない
@@ -196,6 +216,7 @@ GitHub issue ( $ARGUMENTS ) に対して、計画から PR テキスト作成・
   "runtime": "claude-code",
   "agents_ready": true,
   "session_model": "claude-opus-5-5[1m]",
+  "gemini_key_file": null,
   "waiting": null,
   "models": { "triage-initial": "opus/medium", "research": "opus/high", "plan": "fable/high" },
   "timings": {
@@ -220,6 +241,7 @@ GitHub issue ( $ARGUMENTS ) に対して、計画から PR テキスト作成・
 - `runtime` は dev 本体が動いている実行環境(`claude-code` / `agy` / `codex` 等)
 - `agents_ready` は指定環境でのフル ID 起動準備が整ったか(false なら停止している。fallback は無い。Claude Code・agy 以外では `null`)
 - `waiting` はユーザーの回答待ちで停止している間だけ非 null(後述「入力待ちの記録」)。ビューアが実行中と区別して表示する
+- `gemini_key_file` は triage 用 API キーの一時ファイルのパス(値そのものは書かない。「Gemini API キーの準備」)。環境変数を使う run・未取得・破棄後は `null`
 - `session_model` は dev 本体が動いているモデル。Fable や Neon のまま続行した run を後から集計で見分けるために記録する
 - `loops.test_inner` は外側に出るたび 0 にリセットする。`test_failures` は内側の各ラウンドで失敗した checklist 項目名の配列(早期エスカレーション判定に使う。外側に出たらクリアする)
 - `/dev` 開始時に同 issue の dev-state.json が既に存在する場合は内容を読み、未完了の最初のステップからの再開をユーザーに提案する(auto では自動で再開)。tier は記録済みの値を使う

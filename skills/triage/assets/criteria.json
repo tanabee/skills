@@ -70,8 +70,8 @@
     "side_effect_identifiers_min_for_XL": 3
   },
   "fallback": {
-    "_comment": "When Gemini Decisions API is unavailable, the triage runner answers the same questions with a probability 0-1 each, in JSON, using only the same state. Same thresholds apply. The runner is whatever /dev launched triage on (Claude Code: dev-opus-medium = Opus 5.5; agy: gemini-4-hydrogen-medium, both pinned by full ID); 'model' here documents that choice and is not itself used to launch anything. Never Opus 5 or older.",
-    "model": "opus-5.5+ (dev-opus-medium) / gemini-4-hydrogen-medium",
+    "_comment": "When Gemini Decisions API is unavailable, the triage runner answers the same questions with a probability 0-1 each, in JSON, using only the same state. Same thresholds apply. The runner is whatever /dev launched triage on (Claude Code: dev-opus-medium = Opus 5.5; agy: gemini-helium-medium, both pinned by full ID); 'model' here documents that choice and is not itself used to launch anything. Never Opus 5 or older.",
+    "model": "opus-5.5+ (dev-opus-medium) / gemini-helium-medium",
     "effort": "medium",
     "timeout_seconds": 10
   },

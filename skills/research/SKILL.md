@@ -14,7 +14,7 @@ GitHub issue ( $ARGUMENTS ) に対して、実装に着手する前の技術調�
 
 - `<issue>`: issue 番号(`123`、`#123`)または URL。空の場合はユーザーに質問する
 - `[mode]`: `auto` / `normal`。`auto` の場合はユーザーに質問せず、**質問したかった内容を「未確認の仮定」として research.md に明記する**。省略時は質問してよい
-- `[tier]`: `/dev` から渡される難易度(`M` / `L` / `XL` / `fixed:<model>[/<effort>]`)。並列調査で起動する Agent / 子プロセスの model / effort を決めるためだけに使う(後述)。省略時は `opus/low`(agy 環境では `gemini-4-hydrogen-low`)
+- `[tier]`: `/dev` から渡される難易度(`M` / `L` / `XL` / `fixed:<model>[/<effort>]`)。並列調査で起動する Agent / 子プロセスの model / effort を決めるためだけに使う(後述)。省略時は `opus/low`(agy 環境では `gemini-helium-low`)
 - **subagent として実行され AskUserQuestion が使えない場合**(`/dev` から起動されたとき): `normal` でも直接は質問できない。**必ず先にコードベース調査と判断材料(背景・選択肢・Pros / Cons・推奨案)を `tmp/issues/<issue番号>/research.md` と `research.html` に書き出した上で**、質問を `tmp/issues/<issue番号>/questions.json`(AskUserQuestion と同じ構造: `question` / `header` / `multiSelect` / `options[]`)に書き、最終メッセージを `status: needs-input` として一旦終了する(**`research.html` 未生成のまま質問してはならない**)。回答(`answers`)が渡されたら文脈を保ったまま続きから進める
 
 ## 手順
@@ -62,7 +62,7 @@ GitHub issue ( $ARGUMENTS ) に対して、実装に着手する前の技術調�
 step 4(影響範囲)・step 5(リファレンス)・step 6(盲点候補)は互いに独立した調査なので、コードベースが大きい場合は**並列に実行してよい**(小規模なら inline で順に行って構わない):
 
 - **Claude Code 環境(`subagent_type` を取る Agent ツールがある)**: Agent ツールで `subagent_type: dev-<model>-<effort>`(`/dev` が `~/.claude/agents/` に置くフル ID 固定定義。`model` 引数は渡さない)を起動する。値は `M` → `opus/low`、`L` / `XL` → `opus/medium`、`fixed:<model>/<effort>` → その値、省略時 → `opus/low`。定義が無い場合は `general-purpose` + `model` エイリアスで代替せず、inline で順に調査する
-- **Antigravity (`agy`) 環境**: `invoke_subagent` は粗いエイリアスしか持たないため使わず、`run_command` で `agy --mode auto --model <full-id> -p "<依頼プロンプト>" </dev/null` を並列起動する。`<full-id>` は `M` → `gemini-4-hydrogen-low`、`L` / `XL` → `gemini-4-hydrogen-medium`、`fixed:` → その指定フル ID、省略時 → `gemini-4-hydrogen-low`(`agy` CLI が使えない場合は inline で順に調査する)
+- **Antigravity (`agy`) 環境**: `invoke_subagent` は粗いエイリアスしか持たないため使わず、`run_command` で `agy --mode auto --model <full-id> -p "<依頼プロンプト>" </dev/null` を並列起動する。`<full-id>` は `M` → `gemini-helium-low`、`L` / `XL` → `gemini-helium-medium`、`fixed:` → その指定フル ID、省略時 → `gemini-helium-low`(`agy` CLI が使えない場合は inline で順に調査する)
 
 各エージェントには調査対象・観点・返してほしい形式(ファイルパスと根拠)を明示して依頼し、結果を本スキルで統合する。依頼時には「検索は Grep ツールまたは `git grep` / `rg` を使い、Bash の `grep -r` / `find <dir>` は使わない(gitignore されたファイルや機密ファイルを誤って走査しないため)」を制約として含める。
 

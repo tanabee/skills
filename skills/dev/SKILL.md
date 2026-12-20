@@ -36,14 +36,16 @@ GitHub issue ( $ARGUMENTS ) に対して、計画から PR テキスト作成・
 | 10 | pr-text | `/create-pr <issue> --text-only` | pr.md | plan.md, report.md | A |
 | 11 | test | `/test <issue> auto` | checklist.html 更新, screenshots/after/, compare.html | checklist.html, implementation-notes.md | A |
 | 12 | review | `/review <issue> <tier>` | review.md/.html | 実装済みコード | — |
-| 13 | create-pr | `/create-pr <issue> auto` | Draft PR(画像添付含む) | pr.md | — |
-| 14 | quiz | `/quiz <issue>` | quiz.html | report.md, review.md | B |
-| 15 | notify-discord | `/notify-discord <サマリ>` | — | — | B |
+| 13 | slim | `/slim <issue> auto` | slim.md/.html, diff.patch 更新 | review.md | — |
+| 14 | create-pr | `/create-pr <issue> auto` | Draft PR(画像添付含む) | pr.md | — |
+| 15 | quiz | `/quiz <issue>` | quiz.html | report.md, review.md | B |
+| 16 | notify-discord | `/notify-discord <サマリ>` | — | — | B |
 
 - 成果物はすべて `tmp/issues/<issue番号>/` 配下
 - **成果物の 2 種生成(md/.html)**: research / design / plan / report / review-plan / review は md(正・スキル間の伝達用)と html(人間レビュー用ビュー)の 2 種。スキルは md を読み、無ければ html にフォールバックする。checklist.html は `/test` が結果を書き込む状態ファイルのため html 単一
 - **design の自動スキップ**: ユーザー体験・画面構成の変更を伴わない issue(`research.md` の `UI 変更` が `なし` または `軽微`、あるいは `tier: S`)では起動せず自動スキップし、dev-state.json の `skips` / `skip_reasons` に記録して `plan` へ進む
 - **capture-before の自動スキップ**: UI 変更を伴わない issue(checklist.html に「UI 撮影台本」が無い等)では、スキル側が撮影せずスキップを報告する。dev はこの報告を受けたらスキップ扱いとして dev-state.json に記録し、次へ進む
+- **slim の自動スキップ**: `review` ループ完了後の差分（`origin/<base>` 比較）が **追加行 400 未満 かつ 変更ファイル 5 件以下** の場合、または `tier: S` の場合は起動せず自動スキップし、dev-state.json の `skips` / `skip_reasons` に記録して DoD ゲートへ進む。`slim` がコードを変更した場合は、`pr-text` を再実行して `pr.md` を最新差分に同期してから DoD ゲートへ進む
 
 ### 実行形態表(tier × ステップ)
 
@@ -71,6 +73,7 @@ GitHub issue ( $ARGUMENTS ) に対して、計画から PR テキスト作成・
 | test | agent:opus/low ※2 | agent:opus/low | agent:opus/medium | agent:opus/medium | agent:\<model\>/\<effort\> |
 | review(親: 収集・統合) | agent:opus/low | agent:opus/low | agent:opus/low | agent:opus/low | agent:\<model\>/\<effort\> |
 | └ Claude レビュアー(review 内) | fable/high(正確性・副作用のみ) | fable/high | fable/high | fable/high | \<model\>/\<effort\> |
+| slim | skip | agent:opus/high ※9 | agent:fable/high ※9 | agent:fable/high ※9 | agent:\<model\>/\<effort\> ※9 |
 | create-pr | agent:opus/low ※8 | agent:opus/low ※8 | agent:opus/low ※8 | agent:opus/low ※8 | agent:\<model\>/\<effort\> ※8 |
 | quiz | skip | agent:opus/low | agent:opus/medium | agent:opus/medium | agent:\<model\>/\<effort\> |
 | notify-discord | agent:opus/low | agent:opus/low | agent:opus/low | agent:opus/low | agent:\<model\>/\<effort\> |
@@ -94,6 +97,7 @@ GitHub issue ( $ARGUMENTS ) に対して、計画から PR テキスト作成・
 | test | cli:gemini-4-hydrogen-low ※2 | cli:gemini-4-hydrogen-low | cli:gemini-4-hydrogen-medium | cli:gemini-4-hydrogen-medium | cli:\<full-id\> |
 | review(親: 収集・統合) | cli:gemini-4-hydrogen-low | cli:gemini-4-hydrogen-low | cli:gemini-4-hydrogen-low | cli:gemini-4-hydrogen-low | cli:\<full-id\> |
 | └ 3 者レビュアー(review 内) | gemini-4-neon-high(正確性・副作用のみ) + Fable 5.2 + GPT-6.2 Astra | gemini-4-neon-high + Fable 5.2 + GPT-6.2 Astra | ← | ← | 既存維持 ※6 |
+| slim | skip | cli:gemini-4-hydrogen-high ※9 | cli:gemini-4-neon-high ※9 | cli:gemini-4-neon-high ※9 | cli:\<full-id\> ※9 |
 | create-pr | cli:gemini-4-hydrogen-low ※8 | cli:gemini-4-hydrogen-low ※8 | cli:gemini-4-hydrogen-low ※8 | cli:gemini-4-hydrogen-low ※8 | cli:\<full-id\> ※8 |
 | quiz | skip | cli:gemini-4-hydrogen-low | cli:gemini-4-hydrogen-medium | cli:gemini-4-hydrogen-medium | cli:\<full-id\> |
 | notify-discord | cli:gemini-4-hydrogen-low | cli:gemini-4-hydrogen-low | cli:gemini-4-hydrogen-low | cli:gemini-4-hydrogen-low | cli:\<full-id\> |
@@ -111,6 +115,7 @@ GitHub issue ( $ARGUMENTS ) に対して、計画から PR テキスト作成・
 - ※6 `/review` 内の 3 者並列レビュー(`gemini-4-neon-high` + `claude-fable-5-2` + `gpt-6.2-astra`)は agy 実行時もそのまま維持し、他社 2 者を含む 3 社並列で異モデル牽制を担保する
 - ※7 `design` は `research.md` の `UI 変更` が `あり(...)`(体験・画面構成の変更)のときだけ実行し、`なし` または `軽微(...)` なら dev が自動スキップする(`dev-state.json` の `skips` / `skip_reasons` に記録)。体験・UI 判断は後続の `plan` / `implement` / `test` にカスケードするため Fable / Neon を割り当てる
 - ※8 `create-pr` は開始時セットアップで「Draft PR まで作成する」を選んだ場合のみ DoD ゲート通過後に実行する(`create_pr: false` ならスキップして `dev-state.json` に記録)。作成時は `pr.md` と揃った `screenshots/before|after/` をまとめて `gh pr create --draft --attach` で投稿し、PR URL を `dev-state.json` の `pr_url` に記録する
+- ※9 `slim` は `review` ループ完了後に実行する(`origin/<base>` 比較で追加行 400 未満 かつ 変更ファイル 5 件以下なら自動スキップ)。単一呼び出し抽象化・スコープ外ガード・テスト肥大化の削減判定を伴うため L / XL は Fable / Neon に割り当てる。`slim` で変更が入った場合のみ `pr-text` を再実行して `pr.md` を最新差分に同期する
 - 「└」の行はサブスキル内部で起動する Agent / 子プロセス。research / review が tier 引数から model / effort を決める
 - `fixed:` の検証と展開:
   - **Claude Code**: `dev-<model>-<effort>` で起動する。`<model>` が `opus` / `fable` 以外か effort が省略された場合は、**Opus 5 に落ちる可能性があるエイリアス起動はせず**、ユーザーに「定義が無い」と報告して停止する(`auto` でも)
@@ -266,6 +271,7 @@ run ごとに別ファイルなので、別 repo で並列に `/dev` を回し�
 | implement(完了時) | `report` | `diff.patch` も最終更新される(`implement` タブでいつでも確認可) |
 | test | `checklist` | compare.html があれば `compare` |
 | review | `review` | review-agy / review-claude / review-codex / context は一覧に出さない(中間成果物) |
+| slim | `slim` | 自動スキップ時は未生成またはスキップ理由のみ |
 | quiz | `quiz` | |
 
 ## 作業ブランチの準備
@@ -340,6 +346,7 @@ TaskCreate 系ツールがある環境(Claude Code)では、tier 確定後(tier 
   - review-plan: 判定(OK / 差し戻し)、must / should / OK の件数、must の要旨(1 行ずつ)
   - implement: 変更ファイル数、Deviations の件数と要旨、lint / type check の結果
   - review: must / should / nit の件数、複数一致(3 者 / 2 者)の件数、ブロッカー概要、総合判断
+  - slim: 変更有無(適用 / 変更なし / スキップ)、Before → After の差分変化と削減率、主な削減内容、テスト・lint・typecheck 結果
   - test: 失敗項目の有無と件数、compare.html の有無
   - capture / pr-text / quiz / notify-discord: 生成した成果物のパスと要点(capture はスキップ理由があればそれ)
   - create-pr: 作成・更新した PR URL、状態(Draft / Ready)、添付した画像件数(スキップ・失敗時は理由)
@@ -436,7 +443,7 @@ test 失敗ループは **内側(implement 単独リトライ)と外側(plan 巻
 
 ## 完了の定義(DoD)ゲート
 
-review ループを抜けたら、`create-pr` / グループ B に進む前に plan.md の「完了の定義(Definition of Done)」を読み、各項目の充足を検証する。
+review ループ(および `slim`)を抜けたら、`create-pr` / グループ B に進む前に plan.md の「完了の定義(Definition of Done)」を読み、各項目の充足を検証する。
 
 - 各項目を**証跡に基づいて**判定する(例: checklist.html の全項目が checked / review.md の must が 0 / lint・type check が pass / 必要なドキュメント更新済み)
 - 判定結果を dev-state.json に記録する

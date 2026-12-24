@@ -45,7 +45,7 @@ GitHub issue ( $ARGUMENTS ) に対して、計画から PR テキスト作成・
 - **成果物の 2 種生成(md/.html)**: research / design / plan / report / review-plan / review は md(正・スキル間の伝達用)と html(人間レビュー用ビュー)の 2 種。スキルは md を読み、無ければ html にフォールバックする。checklist.html は `/test` が結果を書き込む状態ファイルのため html 単一
 - **design の自動スキップ**: ユーザー体験・画面構成の変更を伴わない issue(`research.md` の `UI 変更` が `なし` または `軽微`、あるいは `tier: S`)では起動せず自動スキップし、dev-state.json の `skips` / `skip_reasons` に記録して `plan` へ進む
 - **capture-before の自動スキップ**: UI 変更を伴わない issue(checklist.html に「UI 撮影台本」が無い等)では、スキル側が撮影せずスキップを報告する。dev はこの報告を受けたらスキップ扱いとして dev-state.json に記録し、次へ進む
-- **slim の自動スキップ**: `review` ループ完了後の差分（`origin/<base>` 比較）が **追加行 400 未満 かつ 変更ファイル 5 件以下** の場合、または `tier: S` の場合は起動せず自動スキップし、dev-state.json の `skips` / `skip_reasons` に記録して DoD ゲートへ進む。`slim` がコードを変更した場合は、`pr-text` を再実行して `pr.md` を最新差分に同期してから DoD ゲートへ進む
+- **slim の自動スキップ**: `review` ループ完了後の差分（`origin/<base>` 比較）が **追加行 400 未満 かつ 変更ファイル 5 件以下** の場合、または `tier: S` の場合は起動せず自動スキップし、dev-state.json の `skips` / `skip_reasons` に記録して DoD ゲートへ進む。`slim` がコードを変更した場合は、`pr-text` を再実行して `pr.md` を最新差分に同期してから DoD ゲートへ進む（**`prod_changed: true` で本番コードを変更した場合**は、あわせて `slim` 差分のみを対象にした軽量 `review` 再確認を実行し、`must` が出たら該当 hunk を切り戻してから進む）
 
 ### 実行形態表(tier × ステップ)
 
@@ -97,7 +97,7 @@ GitHub issue ( $ARGUMENTS ) に対して、計画から PR テキスト作成・
 | test | cli:gemini-helium-low ※2 | cli:gemini-helium-low | cli:gemini-helium-medium | cli:gemini-helium-medium | cli:\<full-id\> |
 | review(親: 収集・統合) | cli:gemini-helium-low | cli:gemini-helium-low | cli:gemini-helium-low | cli:gemini-helium-low | cli:\<full-id\> |
 | └ 3 者レビュアー(review 内) | gemini-helium-xhigh(正確性・副作用のみ) + Fable 5.2 + GPT-6.2 Astra | gemini-helium-xhigh + Fable 5.2 + GPT-6.2 Astra | gemini-4-neon-high + Fable 5.2 + GPT-6.2 Astra | ← | 既存維持 ※6 |
-| slim | skip | cli:gemini-helium-high ※9 | cli:gemini-helium-xhigh ※9 | cli:gemini-4-neon-high ※9 | cli:\<full-id\> ※9 |
+| slim | skip | cli:gemini-helium-high ※9 | cli:gemini-4-neon-high ※9 | cli:gemini-4-neon-high ※9 | cli:\<full-id\> ※9 |
 | create-pr | cli:gemini-helium-low ※8 | cli:gemini-helium-low ※8 | cli:gemini-helium-low ※8 | cli:gemini-helium-low ※8 | cli:\<full-id\> ※8 |
 | quiz | skip | cli:gemini-helium-low | cli:gemini-helium-medium | cli:gemini-helium-medium | cli:\<full-id\> |
 | notify-discord | cli:gemini-helium-low | cli:gemini-helium-low | cli:gemini-helium-low | cli:gemini-helium-low | cli:\<full-id\> |
@@ -115,13 +115,13 @@ GitHub issue ( $ARGUMENTS ) に対して、計画から PR テキスト作成・
 - ※6 `/review` 内の 3 者並列レビューは agy 実行時も他社 2 者(`claude-fable-5-2` + `gpt-6.2-astra`)との並列体制を維持する。agy レビュアー枠は tier 連動とし、S / M は `gemini-helium-xhigh`(他社 2 者と補完しつつ高速・低単価化)、L / XL(および tier 未指定の単独 `/review`)は `gemini-4-neon-high` で実行する(`fixed:` 指定時は既存維持)
 - ※7 `design` は `research.md` の `UI 変更` が `あり(...)`(体験・画面構成の変更)のときだけ実行し、`なし` または `軽微(...)` なら dev が自動スキップする(`dev-state.json` の `skips` / `skip_reasons` に記録)。体験・UI 判断は後続の `plan` / `implement` / `test` にカスケードするため Fable / Neon を割り当てる
 - ※8 `create-pr` は開始時セットアップで「Draft PR まで作成する」を選んだ場合のみ DoD ゲート通過後に実行する(`create_pr: false` ならスキップして `dev-state.json` に記録)。作成時は `pr.md` と揃った `screenshots/before|after/` をまとめて `gh pr create --draft --attach` で投稿し、PR URL を `dev-state.json` の `pr_url` に記録する
-- ※9 `slim` は `review` ループ完了後に実行する(`origin/<base>` 比較で追加行 400 未満 かつ 変更ファイル 5 件以下なら自動スキップ)。テスト・自動切り戻しガード付きの可逆工程であるため、agy では M に `gemini-helium-high`、L に `gemini-helium-xhigh`、変更規模が大きい XL のみ `gemini-4-neon-high` を割り当てる(Claude Code は L / XL に Fable)。`slim` で変更が入った場合のみ `pr-text` を再実行して `pr.md` を最新差分に同期する
+- ※9 `slim` は `review` ループ完了後に実行する(`origin/<base>` 比較で追加行 400 未満 かつ 変更ファイル 5 件以下なら自動スキップ)。過度に保守的な「見送り」バイアスを抑え、`review.md` の過剰設計指摘を的確にさばくため、agy では M に `gemini-helium-high`、L / XL に **`gemini-4-neon-high`** を割り当てる(Claude Code は L / XL に Fable)。`slim` で変更が入った場合は `pr-text` を再実行して `pr.md` を最新差分に同期し、**`prod_changed: true`(本番コード変更あり)の場合のみ `slim` 差分に絞った軽量再レビュー**を挟む(Test のみの変更は不要)
 - 「└」の行はサブスキル内部で起動する Agent / 子プロセス。research / review が tier 引数から model / effort を決める
 - `fixed:` の検証と展開:
   - **Claude Code**: `dev-<model>-<effort>` で起動する。`<model>` が `opus` / `fable` 以外か effort が省略された場合は、**Opus 5 に落ちる可能性があるエイリアス起動はせず**、ユーザーに「定義が無い」と報告して停止する(`auto` でも)
   - **agy**: `fixed:<model>/<effort>` は **`helium` のみ `gemini-helium-<effort>`**、それ以外(`neon` / `hydrogen` / `carbon`)は `gemini-4-<model>-<effort>` に展開する(`fixed:gemini-helium-...` / `fixed:gemini-4-...` / `fixed:gemini-pro-orchestrator-neon` 等のフル ID 直接指定も可)。有効なフル ID は `gemini-helium-{low,medium,high,xhigh}`・`gemini-4-neon-{low,medium,high,xhigh}`・`gemini-4-hydrogen-{low,medium,high,xhigh}`・`gemini-4-carbon-{low,medium,high}`・`gemini-pro-orchestrator-neon` の **16 種のみ**(Hydrogen は切り戻し・比較用、Carbon は手動エスカレーション用に許可)。存在しない組み合わせ(例: `gemini-4-helium-*`、`carbon/xhigh`、廃止済みの `argon/*`、effort 省略)や粗いエイリアス(`pro` / `flash`)が指定された場合は fallback せず「定義が無い」と報告して停止する(`auto` でも)
 - normal モードで質問が発生しうるステップ(research / design / plan)は「質問リレー」で扱う(後述)。subagent / 子プロセス化のために auto に落とすことはしない(implement / test は normal でも質問せず自動進行させるため `auto` で起動する)
-- 線引きの原則: **判断が後段にカスケードするステップ(L/XL の research 本体・design・M〜XL の plan・L/XL のコードレビュアー・XL の review-plan / slim / implement)だけ Fable / Neon に残し、作業・診断・可逆監査寄りのステップは Opus 5.5 / Helium に落とす**。旧モデル・軽量モデル(Opus 5 以前 / Sonnet / Haiku / Gemini 3.8 Flash)は精度リスクを取ってまで使わず、安くしたければ Opus / Helium の effort を下げる
+- 線引きの原則: **判断が後段にカスケードするステップ(L/XL の research 本体・design・M〜XL の plan・L/XL のコードレビュアー・L/XL の slim・XL の review-plan / implement)だけ Fable / Neon に残し、作業・診断・軽中量の可逆監査寄りのステップは Opus 5.5 / Helium に落とす**。旧モデル・軽量モデル(Opus 5 以前 / Sonnet / Haiku / Gemini 3.8 Flash)は精度リスクを取ってまで使わず、安くしたければ Opus / Helium の effort を下げる
 - **implement を Fable / Neon から外す根拠**: implement は全ステップ中最大の消費源だが、plan が「探索の代替」になる具体度(正確なパス・シグネチャ・テストケース)まで書けていれば implement に残る判断は少なく、Opus 5.5 / Helium(`xhigh`)で足りる。plan が具体的になりえない XL だけ Fable / `gemini-pro-orchestrator-neon`(Executor は `gemini-helium-high`)に残す(※3)
 - **effort を下げて節約してよいステップ**: 長い文書を一度に書く quiz / pr-text / research の執筆部分。**implement と plan では effort を下げない**(前者は減るターンが検証のターンであり、後者は判断の質がそのまま後段にカスケードする)
 
@@ -348,7 +348,7 @@ TaskCreate 系ツールがある環境(Claude Code)では、tier 確定後(tier 
   - review-plan: 判定(OK / 差し戻し)、must / should / OK の件数、must の要旨(1 行ずつ)
   - implement: 変更ファイル数、Deviations の件数と要旨、lint / type check の結果
   - review: must / should / nit の件数、複数一致(3 者 / 2 者)の件数、ブロッカー概要、総合判断
-  - slim: 変更有無(適用 / 変更なし / スキップ)、Before → After の差分変化と削減率、主な削減内容、テスト・lint・typecheck 結果
+  - slim: 変更有無(適用 / 変更なし / スキップ)、`prod_changed: true / false`、Before → After の差分変化と削減率、主な削減内容、テスト・lint・typecheck 結果
   - test: 失敗項目の有無と件数、compare.html の有無
   - capture / pr-text / quiz / notify-discord: 生成した成果物のパスと要点(capture はスキップ理由があればそれ)
   - create-pr: 作成・更新した PR URL、状態(Draft / Ready)、添付した画像件数(スキップ・失敗時は理由)

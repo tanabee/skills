@@ -223,6 +223,7 @@ run ごとに別ファイルなので、別 repo で並列に `/dev` を回し�
   "agents_ready": true,
   "session_model": "claude-opus-5-5[1m]",
   "gemini_key_file": null,
+  "viewer_url": "http://localhost:48123",
   "waiting": null,
   "models": { "triage-initial": "opus/medium", "research": "opus/high", "plan": "fable/high" },
   "timings": {
@@ -247,19 +248,27 @@ run ごとに別ファイルなので、別 repo で並列に `/dev` を回し�
 - `runtime` は dev 本体が動いている実行環境(`claude-code` / `agy` / `codex` 等)
 - `agents_ready` は指定環境でのフル ID 起動準備が整ったか(false なら停止している。fallback は無い。Claude Code・agy 以外では `null`)
 - `waiting` はユーザーの回答待ちで停止している間だけ非 null(後述「入力待ちの記録」)。ビューアが実行中と区別して表示する
+- `viewer_url` は `assets/viewer-server.mjs` が起動したローカル HTTP ビューアの URL(`http://localhost:<port>`)。サーバ未起動・`file://` フォールバック時は `null`
 - `gemini_key_file` は triage 用 API キーの一時ファイルのパス(値そのものは書かない。「Gemini API キーの準備」)。環境変数を使う run・未取得・破棄後は `null`
 - `session_model` は dev 本体が動いているモデル。Fable や Neon のまま続行した run を後から集計で見分けるために記録する
 - `loops.test_inner` は外側に出るたび 0 にリセットする。`test_failures` は内側の各ラウンドで失敗した checklist 項目名の配列(早期エスカレーション判定に使う。外側に出たらクリアする)
 - `/dev` 開始時に同 issue の dev-state.json が既に存在する場合は内容を読み、未完了の最初のステップからの再開をユーザーに提案する(auto では自動で再開)。tier は記録済みの値を使う
 
-## 成果物ビューア(1 タブで全成果物を見る)
+## 成果物ビューア(1 タブで全成果物を見る・HTML 上で回答＆コメント)
 
-ステップごとに html を別タブで開くと、ループの再生成も含めてタブが増え続ける。代わりに本スキルの `assets/viewer.html`(左に成果物一覧、右に iframe)を **issue ごとに 1 タブだけ** 開き、以降はそのタブを使い回す。
+ステップごとに html を別タブで開くと、ループの再生成も含めてタブが増え続ける。代わりに本スキルの **`assets/viewer-server.mjs`**(依存ゼロの軽量 Node HTTP サーバ、標準 HTTP のみで WS / SSE なし)で `assets/viewer.html` と成果物ディレクトリを配信し、**issue ごとに 1 タブだけ** 開いて使い回す。HTTP 配信にすることで、PC(Chrome の `--allow-file-access-from-files` 不要・`cmux` でも可)と **Antigravity モバイル(Remote Control の `localhost` プレビュー)** の両方で同一 URL を開ける。
 
-- **URL**: `file://<本スキルの assets/viewer.html の絶対パス>?dir=file://<成果物ディレクトリの絶対パス>/#<page>`(`dir` は末尾 `/` 付き。viewer.html は成果物ディレクトリにコピーしない)
-- **開くタイミング**: dev-state.json を書き出した直後(セットアップ完了時)に `/open <URL>#dashboard`(Skill ツールが無い agy 環境では `<本スキルのディレクトリ>/../open/SKILL.md` の手順)で 1 回開く。以降は各ステップ完了後、および **質問リレーでユーザーに質問する直前** に `#<page>` 付きで同様に呼ぶ(implement は開始時にも `#implement` で切り替える)。`/open` は同 URL のタブがあればリロード、ハッシュ違いならページ内遷移にするので(open スキルの「開き方」)、タブは増えない
-- **ビューアの挙動**: 先頭の `dashboard` は dev-state.json を描画したページ(進捗バー・ステップ表・ループ・DoD)、`implement` は `diff.patch` を描画した差分ビュー(ファイル一覧・unified/split 切替・シンタックスハイライト・Viewed チェック付き diff)。3 秒ごとに `dev-state.json` と各成果物を fetch し、未生成はグレー、更新ありは黄、進行中ステップ(`steps` が completed / skipped 以外)は紫のハイライト＋上部バーの実行中ピル＋タブタイトル `▶ <step>`、**ユーザーの回答待ち(`waiting` が非 null)はオレンジで表示し、タブタイトルに ⏸ を付け、全ページ共通の上部バーとダッシュボード先頭に待ちの内容(種別・ステップ・経過時間・要約・判断材料ページへのリンク)を出す**(実行中と見分けるため。`kind: "question"` で判断材料ページが生成済みかつ `dashboard` を開いたままなら自動で該当ページへ切り替える)。表示中ページが更新されるとスクロール位置を保ってリロードする。ビューアのブラウザ起動設定は `/open` スキルに従う
-- `/open` が `"browser": "default"` の場合も同じ URL を開くが、既定ブラウザでは `file://` の fetch が効かないため一覧がグレーのままになる。その場合は従来どおり個別 html を `/open` で開く(dev-state.json に `viewer: false` を記録)
+- **起動**: セットアップ完了時(`dev-state.json` 書き出し直後)に、対象成果物ディレクトリを渡してバックグラウンド起動する:
+  - agy: `run_command` (`IsDaemon: true`) で `node <本スキルの assets/viewer-server.mjs> <成果物ディレクトリの絶対パス>` を起動
+  - Claude Code: `nohup node <本スキルの assets/viewer-server.mjs> <成果物ディレクトリの絶対パス> >/dev/null 2>&1 &` の後、`<成果物ディレクトリ>/.viewer-server.json` の `url` を読む
+  - 同一ディレクトリで既に健全なサーバが稼働中なら、`viewer-server.mjs` は既存 URL を出力して即終了する(ポート自動割当のため複数 issue の並列実行でも衝突しない)。取得した `http://localhost:<port>` を `dev-state.json` の `viewer_url` に記録する
+- **URL**: `<viewer_url>/#<page>`(例: `http://localhost:48123/#research`)。**チャットに URL を提示するときはバッククォートで囲まない**(Antigravity モバイルでタップしてアプリ内プレビューを開けるようにするため)
+- **開くタイミング**: `viewer_url` 取得直後に `/open <viewer_url>/#dashboard`(agy は `../open/SKILL.md` の手順)で 1 回開く。以降は各ステップ完了後、および **質問リレーでユーザーに質問する直前** に `#<page>` 付きで同様に呼ぶ(`implement` は開始時にも `#implement` で切り替える)。`/open` は同 URL のタブがあればリロード、ハッシュ違いならページ内遷移にするのでタブは増えない
+- **ビューアの挙動**:
+  - 先頭の `dashboard` は `dev-state.json`、`implement` は `diff.patch` を描画。3 秒ごとに成果物・`questions.json`・`viewer-comments.json` を標準 HTTP でポーリングし、更新を自動反映する
+  - **インライン回答**: 質問待ち(`questions.json` が該当ページに対応)のとき、HTML 内の該当セクション直下(`sectionId` または見出し一致、無ければ先頭)へインタラクティブな選択カードを自動注入し、選択のたびに `POST /api/questions/save` で自動保存する。下部バーの **`確定`** で `POST /api/submit` (`action: "submit"`) を発火する
+  - **`Preview | Comment` モード＆右ペイン `Comments`**: 任意の成果物ページ(`research` / `design` / `plan` / `review` 等)で `Comment` モード(`c` キーでも切替)にすると、`crit` 同様に任意の段落・見出し・表・カードをクリック/タップしてアンカー付きコメントをその場送信(`Shift + Enter` / `Cmd+Enter` / `送信`)できる(`action: "comment"`)。PC は右ペイン、スマホ幅(`< 960px`)は下部シートに自動切替
+  - **フォールバック**: `node` が使えない等で `viewer-server.mjs` を起動できない場合のみ、従来の `file://<assets/viewer.html>?dir=file://<成果物ディレクトリ>/#<page>`(読み取り専用)または個別 `.html` を `/open` で開く(`viewer_url: null`)
 
 | ステップ | page | 備考 |
 |---|---|---|
@@ -365,33 +374,41 @@ TaskCreate 系ツールがある環境(Claude Code)では、tier 確定後(tier 
    - **HTML 未生成ガード**: `research` で `research.html` が存在しない(または空)場合、`design` で `design.html` が存在しない(または空)場合、あるいは `plan` で `plan.html` も `research.html` も存在しない場合は、**ユーザーに質問しない**。そのまま同じセッションを再開し「判断材料の HTML(`research.html` / `design.html` 等)が未生成のためユーザーに質問できない。先に判断材料(背景・選択肢・Pros / Cons・推奨案、`design` ではモックアップ含む)を md / html に書き出してから、再度 `questions.json` と `status: needs-input` を返せ」と差し戻す
    - `tmp/issues/<issue番号>/questions.json` を読み、dev-state.json の `waiting`(後述。`page` に上記の表示ページ名を含める)を書き込む
    - **質問を提示する直前に**、`/open <ビューア URL>#<page>`(Claude Code は Skill ツール、agy は `../open/SKILL.md` の手順。`viewer: false` の場合は該当 `.html` ファイルを直接 `/open`)を呼び、**ビューアで判断材料の HTML を表示した状態にする**
-2. ビューアに HTML を表示した上で、ユーザーに質問を提示する:
-   - Claude Code: `questions.json` の内容を**そのまま** AskUserQuestion で提示する(質問文・選択肢・multiSelect を変えない。自由入力も受け付ける)
-   - agy: `ask_question` ツールのスキーマ(`question`、`is_multi_select: multiSelect`、文字列配列 `options`: `description` があれば `"<label> — <description>"`、無ければ `"<label>"`)に変換して提示する(質問文や選択肢の意味は変えない)
-3. 回答を `questions.json` の `answers` に書き込み、dev-state.json の `waiting` を `null` に戻してから、文脈を保持したまま同じセッションを再開する:
+2. **ビューア上で回答・コメントを受け付ける(`viewer_url` がある場合の標準経路)**:
+   - チャットにタップ可能なリンク(`<viewer_url>/#<page>`、**バッククォートで囲まない**)と質問件数を簡潔に提示し、同時に `assets/wait-submit.mjs` をバックグラウンド起動してターンを終了する(完了通知で自動復帰する):
+     ```bash
+     node <本スキルの assets/wait-submit.mjs> <成果物ディレクトリの絶対パス>
+     ```
+     (agy は `run_command` で `WaitMsBeforeAsync: 500`, `IsDaemon: false`, `NotificationTimeoutSeconds: 600`、Claude Code は `Bash` の `run_in_background: true`)
+   - `wait-submit.mjs` が終了したら stdout の JSON を読み、`action` で分岐する:
+     - **`action: "comment"`(箇所指定の質問・レポート更新依頼)**: `openComments`(対象 `page`・`anchor.selector` / `label` / `excerpt`・ユーザー発言)を確認し、担当サブスキルへ中継して(または該当成果物が完了済みなら直接)`<page>.md` → `<page>.html` を更新する(図解追加・説明の分かりやすさ改善・前提訂正等)。更新後、`tmp/issues/<issue番号>/viewer-comments.json` の該当スレッドに `{ "author": "agent", "body": "<対応内容>", "at": "<ISO8601>" }` を追記し `status` を `"resolved"` に更新してから、**再度 `wait-submit.mjs` を起動して次ラウンドを待つ**(ビューアは 3 秒ポーリングで更新と返信を自動反映する)
+     - **`action: "submit"`(回答の確定)**: `questions.json` に保存済みの `answers` を確認し、ステップ 3 へ進む
+   - **フォールバック(`viewer_url` が `null` の場合のみ)**: 従来どおり `questions.json` の内容をそのまま `AskUserQuestion`(agy は `ask_question` ツールスキーマに変換)で提示し、回答を `questions.json` の `answers` に書き込む
+3. `dev-state.json` の `waiting` を `null` に戻してから、文脈を保持したまま同じセッションを再開する:
    - Claude Code: SendMessage で同じ subagent(`agents` に記録した `agentId`)に「questions.json に回答を書いた。続きから進めよ」と送る
    - agy: `agents` に記録した `conversation_id` を `--conversation` に渡して再開する:
      ```bash
      agy --mode auto --output-format json --model <full-id> --conversation "<conversation_id>" -p "tmp/issues/<issue番号>/questions.json に回答を書いた。続きから進めよ" </dev/null
      ```
-4. `status: done` が返るまで 1〜3 を繰り返す(research は 1 テーマずつ質問するので複数回になりうる。毎回最新の判断材料が反映された HTML をビューアで表示してから質問する)
+4. `status: done` が返るまで 1〜3 を繰り返す(research は 1 テーマずつ質問するので複数回になりうる。毎回最新の判断材料が反映された HTML をビューアで表示してから回答を待つ)
 5. 再開できない(subagent や会話履歴が失われた等)場合は、questions.json の回答を含めて同じステップを新規起動する(サブスキルは既存成果物と回答を読んで再開する)
 
-questions.json のフォーマット(AskUserQuestion と同じ構造):
+questions.json のフォーマット(AskUserQuestion と同じ構造 + 任意で `sectionId`):
 
 ```json
 {
   "step": "research",
   "round": 1,
   "questions": [
-    { "question": "...", "header": "AC", "multiSelect": false,
+    { "question": "...", "header": "AC", "sectionId": "sec-ac", "multiSelect": false,
       "options": [ { "label": "...", "description": "..." } ] }
   ],
   "answers": null
 }
 ```
 
-`answers` は `{ "<question>": "<回答(自由入力含む)>" }` の形で dev が書く。ループ上限到達の報告や既存 dev-state.json からの再開確認は dev 自身の対話なのでリレーの対象外。
+- `sectionId`(任意): 成果物 HTML 内の該当セクション要素の `id` または `data-sec` 属性値。指定すると `dev viewer` がそのセクション直下にインライン回答カードを配置する(省略時は `header` の見出し一致 → 先頭配置に自動フォールバック)
+- `answers` は `{ "<question>": "<回答(自由入力含む)>" }` の形(ビューア経由なら自動保存、フォールバック時は dev が書く)。ループ上限到達の報告や既存 dev-state.json からの再開確認は dev 自身の対話なのでリレーの対象外。
 
 ### 入力待ちの記録(dev-state.json の `waiting`)
 

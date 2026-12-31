@@ -15,7 +15,7 @@ GitHub issue ( $ARGUMENTS ) に対して、実装に着手する前の技術調�
 - `<issue>`: issue 番号(`123`、`#123`)または URL。空の場合はユーザーに質問する
 - `[mode]`: `auto` / `normal`。`auto` の場合はユーザーに質問せず、**質問したかった内容を「未確認の仮定」として research.md に明記する**。省略時は質問してよい
 - `[tier]`: `/dev` から渡される難易度(`M` / `L` / `XL` / `fixed:<model>[/<effort>]`)。並列調査で起動する Agent / 子プロセスの model / effort を決めるためだけに使う(後述)。省略時は `opus/low`(agy 環境では `gemini-helium-low`)
-- **subagent として実行され AskUserQuestion が使えない場合**(`/dev` から起動されたとき): `normal` でも直接は質問できない。**必ず先にコードベース調査と判断材料(背景・選択肢・Pros / Cons・推奨案)を `tmp/issues/<issue番号>/research.md` と `research.html` に書き出した上で**、質問を `tmp/issues/<issue番号>/questions.json`(AskUserQuestion と同じ構造: `question` / `header` / `multiSelect` / `options[]`)に書き、最終メッセージを `status: needs-input` として一旦終了する(**`research.html` 未生成のまま質問してはならない**)。回答(`answers`)が渡されたら文脈を保ったまま続きから進める
+- **subagent として実行され AskUserQuestion が使えない場合**(`/dev` から起動されたとき): `normal` でも直接は質問できない。**必ず先にコードベース調査と判断材料(背景・選択肢・Pros / Cons・推奨案)を `tmp/issues/<issue番号>/research.md` と `research.html` に書き出した上で**、質問を `tmp/issues/<issue番号>/questions.json`(AskUserQuestion と同じ構造: `question` / `header` / `multiSelect` / `options[]`、および HTML の該当セクション `id` または `data-sec` を指す `sectionId` を可能な限り付与)に書き、最終メッセージを `status: needs-input` として一旦終了する(**`research.html` 未生成のまま質問してはならない**)。回答(`answers`)が渡されたら文脈を保ったまま続きから進める
 
 ## 手順
 

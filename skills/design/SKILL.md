@@ -14,7 +14,7 @@ GitHub issue ( $ARGUMENTS ) に対して、実装計画(`/plan`)に入る前の 
 
 - `<issue>`: issue 番号(`123`、`#123`)または URL。空の場合はユーザーに質問する
 - `[mode]`: `auto` / `normal`。`auto` の場合はユーザーに質問せず、推奨度最上位の案を自動採用し、選定理由と置いた仮定を `design.md` に明記する。省略時は `normal` 相当(質問する)
-- **subagent として実行され AskUserQuestion が使えない場合**(`/dev` から起動されたとき): `normal` でも直接は質問できない。**必ず先に 2〜3 案のモックアップ・状態仕様・Pros / Cons・推奨案を `tmp/issues/<issue番号>/design.md` と `design.html` に書き出した上で**、質問を `tmp/issues/<issue番号>/questions.json`(AskUserQuestion と同じ構造: `question` / `header` / `multiSelect` / `options[]`)に書き、最終メッセージを `status: needs-input` として一旦終了する(**`design.html` 未生成のまま質問してはならない**)。回答(`answers`)が渡されたら文脈を保ったまま確定版へ更新して完了する
+- **subagent として実行され AskUserQuestion が使えない場合**(`/dev` から起動されたとき): `normal` でも直接は質問できない。**必ず先に 2〜3 案のモックアップ・状態仕様・Pros / Cons・推奨案を `tmp/issues/<issue番号>/design.md` と `design.html` に書き出した上で**、質問を `tmp/issues/<issue番号>/questions.json`(AskUserQuestion と同じ構造: `question` / `header` / `multiSelect` / `options[]`、および HTML の該当セクション `id` または `data-sec` を指す `sectionId` を可能な限り付与)に書き、最終メッセージを `status: needs-input` として一旦終了する(**`design.html` 未生成のまま質問してはならない**)。回答(`answers`)が渡されたら文脈を保ったまま確定版へ更新して完了する
 
 ## 自動スキップ判定
 

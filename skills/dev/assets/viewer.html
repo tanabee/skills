@@ -301,13 +301,13 @@
 <script>
 const IS_HTTP = location.protocol === 'http:' || location.protocol === 'https:';
 const SVG = {
-  check: '<svg class="ico ico-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>',
-  pause: '<svg class="ico ico-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg>',
-  spin: '<svg class="ico ico-sm ico-spin" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9" opacity="0.22"/><path d="M21 12a9 9 0 0 0-9-9"/></svg>',
-  comment: '<svg class="ico ico-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>',
-  pin: '<svg class="ico ico-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>',
-  bot: '<svg class="ico ico-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 8V4H8"/><rect width="16" height="12" x="4" y="8" rx="2"/><path d="M9 13v2M15 13v2"/></svg>',
-  user: '<svg class="ico ico-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M20 21a8 8 0 0 0-16 0"/></svg>',
+  check: '<svg class="ico ico-sm" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>',
+  pause: '<svg class="ico ico-sm" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg>',
+  spin: '<svg class="ico ico-sm ico-spin" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9" opacity="0.22"/><path d="M21 12a9 9 0 0 0-9-9"/></svg>',
+  comment: '<svg class="ico ico-sm" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>',
+  pin: '<svg class="ico ico-sm" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>',
+  bot: '<svg class="ico ico-sm" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 8V4H8"/><rect width="16" height="12" x="4" y="8" rx="2"/><path d="M9 13v2M15 13v2"/></svg>',
+  user: '<svg class="ico ico-sm" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M20 21a8 8 0 0 0-16 0"/></svg>',
 };
 
 const PAGES = [
@@ -552,6 +552,7 @@ const IFRAME_STYLE = `
   .dv-annot { position: relative; }
   .dv-annot.dv-has-thread { box-shadow: inset 3px 0 0 #8250df; padding-left: 10px !important; padding-right: 48px !important; border-radius: 4px; }
   .dv-annot.dv-pulse { outline: 2px solid #8250df !important; outline-offset: 3px; background: rgba(130, 80, 223, 0.12) !important; border-radius: 6px; }
+  .dv-thread-pin .ico, .dv-inline-q .ico { display: block; width: 12px; height: 12px; flex: none; }
   .dv-thread-pin { display: none; position: absolute; top: 4px; right: 4px; z-index: 10; align-items: center; gap: 3px; border: 1px solid rgba(130, 80, 223, 0.45); background: #fff; color: #8250df; border-radius: 999px; padding: 2px 7px; font: 600 11px/1.2 -apple-system, BlinkMacSystemFont, sans-serif; cursor: pointer; box-shadow: 0 2px 6px rgba(0,0,0,0.1); }
   .dv-annot.dv-has-thread > .dv-thread-pin { display: inline-flex; }
   .dv-inline-q { margin: 16px 0; padding: 14px 16px; border-radius: 10px; border: 1px solid rgba(188, 76, 0, 0.45); background: rgba(188, 76, 0, 0.08); font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Hiragino Sans", sans-serif; color: inherit; }
@@ -573,7 +574,7 @@ const IFRAME_STYLE = `
     .dv-thread-pin { background: #161b22; color: #d2a8ff; }
     .dv-opt, .dv-note { background: #161b22; color: #e6edf3; border-color: #30363d; }
     .dv-opt .dv-desc { color: #8b949e; }
-    .dv-opt:has(input:checked) { border-color: #58a6ff; background: rgba(88, 166, 255, 0.15); }
+    .dv-opt:has(input:checked) { border-color: #58a6ff; background: #203043; color: #e6edf3; }
     .dv-inline-q.done .dv-q-pill { color: #3fb950; }
   }
   @media (max-width: 640px) { .dv-opt-grid { grid-template-columns: 1fr; } }
